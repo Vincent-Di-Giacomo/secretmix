@@ -8,14 +8,14 @@
 <style>
 /* ===== Variabili e base (Palette Midnight Cyber-Coral) ===== */
 :root{
-  --acc:#8b5cf6;       /* Viola elettrico primario */
-  --acc2:#ec4899;      /* Rosa/Magenta per gradienti */
-  --acc-h:#a78bfa;     /* Hover primario */
-  --bg:#111118;        /* Pannelli scuri */
-  --p:#181822;         /* Card e player */
-  --p2:#222230;        /* Elementi attivi */
-  --m:#9ca3af;         /* Testo secondario */
-  --r:#e5484d;         /* Rosso Elimina */
+  --acc:#8b5cf6;
+  --acc2:#ec4899;
+  --acc-h:#a78bfa;
+  --bg:#111118;
+  --p:#181822;
+  --p2:#222230;
+  --m:#9ca3af;
+  --r:#e5484d;
   --r-h:#ff5c61;
   --ph:96px;
 }
@@ -116,7 +116,6 @@ a.ib{text-decoration:none}
 .ctl{display:flex;align-items:center;gap:10px}
 .ctl .ib{width:38px;height:38px}.ctl .pp{width:42px;height:42px;background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff;box-shadow:0 4px 14px #8b5cf650}.ctl .pp:hover{transform:scale(1.07)}
 .right{justify-self:end;display:flex;gap:4px}
-/* copertine */
 .th{position:relative;width:48px;height:48px;border-radius:8px;background:linear-gradient(135deg,#252536,#323248);overflow:hidden;display:grid;place-items:center;color:var(--m);flex:none}
 .th img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .npw{display:flex;align-items:center;gap:12px;min-width:0}.npw .th{width:48px;height:48px}
@@ -128,10 +127,11 @@ a.ib{text-decoration:none}
 
 /* ===== Modale e toast ===== */
 #modal{position:fixed;inset:0;background:#000c;backdrop-filter:blur(4px);display:none;place-items:center;z-index:50;padding:16px}#modal.show{display:grid}
-.box{background:var(--p2);border:1px solid #35354a;padding:22px;border-radius:14px;width:100%;max-width:410px;display:flex;flex-direction:column;gap:14px}
+.box{background:var(--p2);border:1px solid #35354a;padding:22px;border-radius:14px;width:100%;max-width:410px;display:flex;flex-direction:column;gap:12px}
 .box h3{font-size:18px}.box p{color:var(--m);font-size:13px;line-height:1.5}
+.box label{font-size:12px;font-weight:700;color:var(--m);margin-bottom:-6px}
 .box input{background:#161622;border:1px solid #35354a;border-radius:8px;padding:11px 13px}.box input:focus{outline:0;border-color:var(--acc)}
-.box .row{display:flex;justify-content:flex-end;gap:8px;margin-top:4px}
+.box .row{display:flex;justify-content:flex-end;gap:8px;margin-top:6px}
 #toast{position:fixed;left:50%;bottom:calc(var(--ph) + 20px);transform:translate(-50%,20px);background:#f3f4f6;color:#09090d;padding:10px 18px;border-radius:999px;font-weight:700;opacity:0;pointer-events:none;transition:.25s;z-index:60;max-width:90vw;text-align:center;box-shadow:0 8px 24px #0008}
 #toast.show{opacity:1;transform:translate(-50%,0)}#toast.err{background:var(--r);color:#fff}
 .scrim{position:fixed;inset:0;background:#0009;z-index:25;display:none}.scrim.show{display:block}
@@ -262,11 +262,11 @@ function toast(msg, err){
 function setStatus(msg, cls){ const s = $('#status'); s.textContent = msg || ''; s.className = 'st ' + (cls || ''); }
 
 /* ============ Stato + salvataggio locale ============ */
-const KEY = 'secretmix_v3';
+const KEY = 'secretmix_v4';
 let S = load();
 function load(){
   try{
-    const d = JSON.parse(localStorage.getItem(KEY)) || JSON.parse(localStorage.getItem('secretmix_v2'));
+    const d = JSON.parse(localStorage.getItem(KEY)) || JSON.parse(localStorage.getItem('secretmix_v3'));
     if(d && Array.isArray(d.playlists)) return d;
   }catch(e){}
   return {playlists:[], activeId:null};
@@ -283,7 +283,8 @@ async function fetchTextProxy(url){
   const proxies = [
     u => 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u),
     u => 'https://corsproxy.io/?' + encodeURIComponent(u),
-    u => 'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(u)
+    u => 'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(u),
+    u => 'https://thingproxy.freeboard.io/fetch/' + u
   ];
   for(const px of proxies){
     const c = new AbortController(), to = setTimeout(() => c.abort(), 9000);
@@ -291,27 +292,22 @@ async function fetchTextProxy(url){
       const r = await fetch(px(url), {signal:c.signal});
       if(r.ok){
         const txt = await r.text();
-        if(txt && txt.length > 200) return txt;
+        if(txt && txt.length > 150) return txt;
       }
     }catch(e){} finally{ clearTimeout(to); }
   }
   return null;
 }
 
-/* ============ Riconoscimento Link ============ */
-function parseLink(raw){
+/* ============ Riconoscimento Link (Brano vs Playlist) ============ */
+function parseTrackLink(raw){
   raw = (raw || '').trim(); if(!raw) return null;
   let u; try{ u = new URL(/^[a-z]+:\/\//i.test(raw) ? raw : 'https://' + raw); }catch(e){ return null; }
   const h = u.hostname.replace(/^www\.|^m\./, ''), p = u.pathname.split('/').filter(Boolean);
 
-  // YouTube Playlist
-  if((h === 'youtube.com' || h === 'music.youtube.com') && u.searchParams.get('list')){
-    const listId = u.searchParams.get('list');
-    if(/^[\w-]{6,}$/.test(listId) && (p[0] === 'playlist' || !u.searchParams.get('v'))){
-      return {platform:'youtube', type:'playlist', id:listId, url:'https://www.youtube.com/playlist?list=' + listId};
-    }
-  }
-  // YouTube Singolo Brano
+  // Escludi esplicitamente link puri di playlist
+  if((h === 'youtube.com' || h === 'music.youtube.com') && p[0] === 'playlist') return null;
+
   const ok = x => /^[\w-]{11}$/.test(x || '') ? x : null;
   let id = null;
   if(h === 'youtu.be') id = ok(p[0]);
@@ -319,17 +315,33 @@ function parseLink(raw){
     id = p[0] === 'watch' ? ok(u.searchParams.get('v')) : (['shorts','embed','live','v'].includes(p[0]) ? ok(p[1]) : null);
   if(id) return {platform:'youtube', type:'track', id, url:'https://www.youtube.com/watch?v=' + id};
 
-  // Spotify (Brano o Playlist)
   if(h === 'open.spotify.com'){
     const ti = p.indexOf('track');
     if(ti > -1 && /^[A-Za-z0-9]{22}$/.test(p[ti+1] || ''))
       return {platform:'spotify', type:'track', id:p[ti+1], url:'https://open.spotify.com/track/' + p[ti+1]};
+  }
+  return null;
+}
+
+function parsePlaylistLink(raw){
+  raw = (raw || '').trim(); if(!raw) return null;
+  let u; try{ u = new URL(/^[a-z]+:\/\//i.test(raw) ? raw : 'https://' + raw); }catch(e){ return null; }
+  const h = u.hostname.replace(/^www\.|^m\./, ''), p = u.pathname.split('/').filter(Boolean);
+
+  if(h === 'youtube.com' || h === 'music.youtube.com' || h === 'youtu.be'){
+    const listId = u.searchParams.get('list');
+    if(listId && /^[\w-]{6,}$/.test(listId)){
+      return {platform:'youtube', type:'playlist', id:listId, url:'https://www.youtube.com/playlist?list=' + listId};
+    }
+  }
+  if(h === 'open.spotify.com'){
     const pi = p.indexOf('playlist');
     if(pi > -1 && /^[A-Za-z0-9]{22}$/.test(p[pi+1] || ''))
       return {platform:'spotify', type:'playlist', id:p[pi+1], url:'https://open.spotify.com/playlist/' + p[pi+1]};
   }
   return null;
 }
+
 const defaultTitle = l => l.platform === 'youtube' ? 'Video YouTube (' + l.id + ')' : 'Brano Spotify';
 
 /* ============ Recupero Info Brano & Risoluzione Audio Full ============ */
@@ -370,106 +382,165 @@ async function fetchInfo(l){
 /* ============ Importazione Intere Playlist (YouTube & Spotify) ============ */
 async function fetchRemotePlaylistTracks(l){
   if(l.platform === 'youtube'){
-    const html = await fetchTextProxy(l.url);
-    if(!html) return [];
-    const tracks = [], seen = new Set();
+    // Prova sia pagina playlist sia feed RSS pubblico YouTube della playlist
+    const urls = [
+      'https://www.youtube.com/playlist?list=' + l.id + '&hl=en',
+      'https://www.youtube.com/feeds/videos.xml?playlist_id=' + l.id
+    ];
+    for(const u of urls){
+      const txt = await fetchTextProxy(u);
+      if(!txt) continue;
+      const tracks = [], seen = new Set();
 
-    // Metodo 1: playlistVideoRenderer
-    const r1 = /"playlistVideoRenderer":\{"videoId":"([\w-]{11})"[\s\S]*?"title":\{"runs":\[\{"text":"((?:[^"\\]|\\.)*)"\}/g;
-    let m;
-    while((m = r1.exec(html)) !== null){
-      const vid = m[1];
-      if(seen.has(vid)) continue;
-      seen.add(vid);
-      let rawTitle = m[2];
-      try{ rawTitle = JSON.parse('"' + rawTitle + '"'); }catch(e){}
-      tracks.push({
-        id:uid(), platform:'youtube', vid,
-        url:'https://www.youtube.com/watch?v=' + vid,
-        title:rawTitle, author:'', thumb:'https://i.ytimg.com/vi/' + vid + '/mqdefault.jpg'
-      });
-    }
-    if(tracks.length) return tracks;
+      if(u.includes('feeds/videos.xml')){
+        const doc = new DOMParser().parseFromString(txt, 'text/xml');
+        const entries = doc.querySelectorAll('entry');
+        entries.forEach(en => {
+          const vidEl = en.querySelector('videoId') || en.getElementsByTagName('yt:videoId')[0];
+          const titEl = en.querySelector('title');
+          const authEl = en.querySelector('author > name');
+          const vid = vidEl ? vidEl.textContent.trim() : '';
+          if(vid && !seen.has(vid)){
+            seen.add(vid);
+            tracks.push({
+              id:uid(), platform:'youtube', vid,
+              url:'https://www.youtube.com/watch?v=' + vid,
+              title:titEl ? titEl.textContent.trim() : 'Video YouTube',
+              author:authEl ? authEl.textContent.trim() : '',
+              thumb:'https://i.ytimg.com/vi/' + vid + '/mqdefault.jpg'
+            });
+          }
+        });
+        if(tracks.length) return tracks;
+      } else {
+        const r1 = /"playlistVideoRenderer":\{"videoId":"([\w-]{11})"[\s\S]*?"title":\{"runs":\[\{"text":"((?:[^"\\]|\\.)*)"\}/g;
+        let m;
+        while((m = r1.exec(txt)) !== null){
+          const vid = m[1];
+          if(seen.has(vid)) continue;
+          seen.add(vid);
+          let rawTitle = m[2];
+          try{ rawTitle = JSON.parse('"' + rawTitle + '"'); }catch(e){}
+          tracks.push({
+            id:uid(), platform:'youtube', vid,
+            url:'https://www.youtube.com/watch?v=' + vid,
+            title:rawTitle, author:'', thumb:'https://i.ytimg.com/vi/' + vid + '/mqdefault.jpg'
+          });
+        }
+        if(tracks.length) return tracks;
 
-    // Metodo 2: videoId + title runs generici se layout diverso
-    const r2 = /"videoId":"([\w-]{11})"[\s\S]{0,600}?"title":\{"runs":\[\{"text":"((?:[^"\\]|\\.)*)"\}/g;
-    while((m = r2.exec(html)) !== null){
-      const vid = m[1];
-      if(seen.has(vid)) continue;
-      seen.add(vid);
-      let rawTitle = m[2];
-      try{ rawTitle = JSON.parse('"' + rawTitle + '"'); }catch(e){}
-      tracks.push({
-        id:uid(), platform:'youtube', vid,
-        url:'https://www.youtube.com/watch?v=' + vid,
-        title:rawTitle, author:'', thumb:'https://i.ytimg.com/vi/' + vid + '/mqdefault.jpg'
-      });
+        const r2 = /"videoId":"([\w-]{11})"[\s\S]{0,600}?"title":\{"runs":\[\{"text":"((?:[^"\\]|\\.)*)"\}/g;
+        while((m = r2.exec(txt)) !== null){
+          const vid = m[1];
+          if(seen.has(vid)) continue;
+          seen.add(vid);
+          let rawTitle = m[2];
+          try{ rawTitle = JSON.parse('"' + rawTitle + '"'); }catch(e){}
+          tracks.push({
+            id:uid(), platform:'youtube', vid,
+            url:'https://www.youtube.com/watch?v=' + vid,
+            title:rawTitle, author:'', thumb:'https://i.ytimg.com/vi/' + vid + '/mqdefault.jpg'
+          });
+        }
+        if(tracks.length) return tracks;
+      }
     }
-    return tracks;
+    return [];
   }
 
   if(l.platform === 'spotify'){
-    const html = await fetchTextProxy('https://open.spotify.com/embed/playlist/' + l.id);
-    if(!html) return [];
-    const doc = new DOMParser().parseFromString(html, 'text/html');
-    const nextData = doc.getElementById('__NEXT_DATA__');
-    const tracks = [];
+    const urls = [
+      'https://open.spotify.com/embed/playlist/' + l.id,
+      'https://open.spotify.com/playlist/' + l.id
+    ];
+    for(const u of urls){
+      const html = await fetchTextProxy(u);
+      if(!html) continue;
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      const nextData = doc.getElementById('__NEXT_DATA__');
+      const tracks = [];
 
-    if(nextData){
-      try{
-        const json = JSON.parse(nextData.textContent);
-        const walk = obj => {
-          if(!obj || typeof obj !== 'object') return;
-          if(Array.isArray(obj.trackList)){
-            for(const item of obj.trackList){
-              const trackId = (item.uri || '').split(':').pop();
-              if(!trackId) continue;
-              tracks.push({
-                id:uid(), platform:'spotify', vid:trackId,
-                url:'https://open.spotify.com/track/' + trackId,
-                title:item.title || 'Brano Spotify',
-                author:item.subtitle || '',
-                thumb:''
-              });
+      if(nextData){
+        try{
+          const json = JSON.parse(nextData.textContent);
+          const walk = obj => {
+            if(!obj || typeof obj !== 'object') return;
+            if(Array.isArray(obj.trackList)){
+              for(const item of obj.trackList){
+                const trackId = (item.uri || '').split(':').pop();
+                if(!trackId) continue;
+                tracks.push({
+                  id:uid(), platform:'spotify', vid:trackId,
+                  url:'https://open.spotify.com/track/' + trackId,
+                  title:item.title || 'Brano Spotify',
+                  author:item.subtitle || '',
+                  thumb:''
+                });
+              }
+              return;
             }
-            return;
-          }
-          for(const k of Object.keys(obj)) walk(obj[k]);
-        };
-        walk(json);
-      }catch(e){}
-    }
-    if(tracks.length) return tracks;
+            for(const k of Object.keys(obj)) walk(obj[k]);
+          };
+          walk(json);
+        }catch(e){}
+      }
+      if(tracks.length) return tracks;
 
-    const trackIds = [...new Set([...html.matchAll(/spotify:track:([A-Za-z0-9]{22})/g)].map(x => x[1]))];
-    for(const tid of trackIds){
-      const u = 'https://open.spotify.com/track/' + tid;
-      const info = await fetchInfo({platform:'spotify', url:u});
-      tracks.push({
-        id:uid(), platform:'spotify', vid:tid, url:u,
-        title:info ? info.title : 'Brano Spotify',
-        author:info ? info.author : '',
-        thumb:info ? info.thumb : ''
-      });
+      const trackIds = [...new Set([
+        ...[...html.matchAll(/spotify:track:([A-Za-z0-9]{22})/g)].map(x => x[1]),
+        ...[...html.matchAll(/\/track\/([A-Za-z0-9]{22})/g)].map(x => x[1])
+      ])];
+      if(trackIds.length){
+        for(const tid of trackIds){
+          const tu = 'https://open.spotify.com/track/' + tid;
+          const info = await fetchInfo({platform:'spotify', url:tu});
+          tracks.push({
+            id:uid(), platform:'spotify', vid:tid, url:tu,
+            title:info ? info.title : 'Brano Spotify',
+            author:info ? info.author : '',
+            thumb:info ? info.thumb : ''
+          });
+        }
+        return tracks;
+      }
     }
-    return tracks;
+    return [];
   }
   return [];
 }
 
-/* ============ Modali ============ */
-function ask({title, text, value, value2, input, ok = 'OK', danger}){
+/* ============ Modale (Fix chiusura accidentale su selezione testo con mouse) ============ */
+function ask({title, text, label1, placeholder1, value, label2, placeholder2, value2, input, ok = 'OK', danger}){
   return new Promise(res => {
     const m = $('#modal');
-    m.innerHTML = `<div class="box"><h3>${esc(title)}</h3>${text ? `<p>${esc(text)}</p>` : ''}${input ? `<input id="mi" value="${esc(value || '')}" maxlength="200" placeholder="${value2 !== undefined ? 'Link playlist YouTube o Spotify' : 'Nome della playlist'}">` : ''}${value2 !== undefined ? `<input id="mi2" value="${esc(value2)}" maxlength="300" placeholder="Link playlist YouTube o Spotify">` : ''}<div class="row"><button class="btn ghost" type="button" id="mc">Annulla</button><button class="btn ${danger ? 'danger' : 'prim'}" type="button" id="mo">${esc(ok)}</button></div></div>`;
+    m.innerHTML = `<div class="box">
+      <h3>${esc(title)}</h3>
+      ${text ? `<p>${esc(text)}</p>` : ''}
+      ${input ? `${label1 ? `<label for="mi">${esc(label1)}</label>` : ''}<input id="mi" value="${esc(value || '')}" maxlength="250" placeholder="${esc(placeholder1 || '')}">` : ''}
+      ${value2 !== undefined ? `${label2 ? `<label for="mi2">${esc(label2)}</label>` : ''}<input id="mi2" value="${esc(value2)}" maxlength="300" placeholder="${esc(placeholder2 || '')}">` : ''}
+      <div class="row">
+        <button class="btn ghost" type="button" id="mc">Annulla</button>
+        <button class="btn ${danger ? 'danger' : 'prim'}" type="button" id="mo">${esc(ok)}</button>
+      </div>
+    </div>`;
     m.classList.add('show');
     const i = $('#mi'); if(i){ i.focus(); i.select(); } else $('#mo').focus();
     const done = v => { m.classList.remove('show'); m.innerHTML = ''; res(v); };
     $('#mc').onclick = () => done(null);
     const i2 = $('#mi2');
     $('#mo').onclick = () => done(input ? (i2 ? [i.value.trim(), i2.value.trim()] : i.value.trim()) : true);
-    m.onclick = e => { if(e.target === m) done(null); };
-    m.onkeydown = e => { if(e.key === 'Enter'){ e.preventDefault(); $('#mo').click(); } if(e.key === 'Escape') done(null); };
+
+    // Chiudi solo se sia mousedown che mouseup avvengono sullo sfondo nero esterno
+    let downOnBackdrop = false;
+    m.onmousedown = e => { downOnBackdrop = (e.target === m); };
+    m.onmouseup = e => {
+      if(downOnBackdrop && e.target === m) done(null);
+      downOnBackdrop = false;
+    };
+    m.onkeydown = e => {
+      if(e.key === 'Enter'){ e.preventDefault(); $('#mo').click(); }
+      if(e.key === 'Escape') done(null);
+    };
   });
 }
 
@@ -536,7 +607,7 @@ function renderTracks(){
   const p = active();
   if(!p) return;
   if(!p.tracks.length){
-    $('#tracks').innerHTML = '<div class="empty">Questa playlist è vuota.<br>Usa il campo qui sopra per aggiungere un brano.</div>';
+    $('#tracks').innerHTML = '<div class="empty">Questa playlist è vuota.<br>Incolla il link di un singolo brano qui sopra per aggiungerlo.</div>';
     return;
   }
   $('#tracks').innerHTML = p.tracks.map((t, i) => `
@@ -580,7 +651,14 @@ $('#covFile').onchange = e => {
 };
 
 async function newPl(){
-  const name = await ask({title:'Nuova playlist', input:true, value:'', ok:'Crea'});
+  const name = await ask({
+    title:'Nuova playlist',
+    label1:'Nome playlist',
+    placeholder1:'Es. Allenamento, Viaggio...',
+    input:true,
+    value:'',
+    ok:'Crea'
+  });
   if(!name) return;
   const p = {id:uid(), name, cover:'', tracks:[]};
   S.playlists.push(p);
@@ -592,23 +670,27 @@ async function newPl(){
 async function loadPlFromLink(){
   const res = await ask({
     title:'Carica playlist',
-    text:'Inserisci il nome della playlist e incolla il link della playlist su YouTube o Spotify.',
+    text:'Inserisci il nome della playlist e il link da YouTube o Spotify.',
     input:true,
+    label1:'Nome playlist',
+    placeholder1:'Es. Preferiti 2026',
     value:'',
+    label2:'Link playlist YouTube o Spotify',
+    placeholder2:'https://www.youtube.com/playlist?list=... oppure https://open.spotify.com/playlist/...',
     value2:'',
     ok:'Carica'
   });
   if(!res) return;
   const [rawName, rawUrl] = res;
-  const l = parseLink(rawUrl);
-  if(!l || l.type !== 'playlist'){
-    toast('Link playlist non valido: incolla un link playlist YouTube o Spotify.', true);
+  const l = parsePlaylistLink(rawUrl);
+  if(!l){
+    toast('Link playlist non valido: incolla il link di una playlist YouTube o Spotify.', true);
     return;
   }
   toast('Caricamento playlist in corso…');
   const tracks = await fetchRemotePlaylistTracks(l);
   if(!tracks.length){
-    toast('Nessun brano trovato dal link. Controlla che il link sia corretto.', true);
+    toast('Impossibile leggere i brani della playlist (verifica che sia pubblica).', true);
     return;
   }
   const finalName = (rawName || (l.platform === 'youtube' ? 'Playlist YouTube' : 'Playlist Spotify')).slice(0, 120);
@@ -621,7 +703,14 @@ async function loadPlFromLink(){
 
 async function renamePl(id){
   const p = pl(id); if(!p) return;
-  const name = await ask({title:'Rinomina playlist', input:true, value:p.name, ok:'Salva'});
+  const name = await ask({
+    title:'Rinomina playlist',
+    label1:'Nuovo nome',
+    placeholder1:'Nome della playlist',
+    input:true,
+    value:p.name,
+    ok:'Salva'
+  });
   if(name){ p.name = name; save(); render(); }
 }
 async function delPl(id){
@@ -633,13 +722,17 @@ async function delPl(id){
   save(); render();
 }
 
-/* ============ Aggiunta singolo brano ============ */
+/* ============ Aggiunta singolo brano (Solo brani singoli) ============ */
 let touched = false, lastUrl = '';
 $('#url').addEventListener('input', async () => {
   const v = $('#url').value; lastUrl = v;
   if(!v.trim()){ setStatus(''); return; }
-  const l = parseLink(v);
-  if(!l){ setStatus('Link non riconosciuto: incolla il link di un brano YouTube o Spotify.', 'err'); return; }
+  if(parsePlaylistLink(v)){
+    setStatus('Questo è il link di una playlist: usa il tasto «Carica playlist» nella barra laterale.', 'err');
+    return;
+  }
+  const l = parseTrackLink(v);
+  if(!l){ setStatus('Link non riconosciuto: incolla il link di un singolo brano YouTube o Spotify.', 'err'); return; }
   setStatus('Recupero titolo e autore…');
   const info = await fetchInfo(l);
   if(lastUrl !== v) return;
@@ -657,8 +750,13 @@ $('#title').addEventListener('input', () => touched = $('#title').value.trim().l
 async function addTrack(){
   const p = active();
   if(!p){ toast('Crea prima una playlist', true); return; }
-  const l = parseLink($('#url').value);
-  if(!l){ setStatus('Inserisci un link valido di un brano YouTube o Spotify.', 'err'); return; }
+  const raw = $('#url').value;
+  if(parsePlaylistLink(raw)){
+    setStatus('Per importare un\'intera playlist usa il pulsante «Carica playlist» a sinistra.', 'err');
+    return;
+  }
+  const l = parseTrackLink(raw);
+  if(!l){ setStatus('Inserisci un link valido di un singolo brano YouTube o Spotify.', 'err'); return; }
 
   let title = $('#title').value.trim(), warn = false;
   setStatus('Recupero dei dati del brano…');
@@ -671,13 +769,23 @@ async function addTrack(){
   });
   save(); $('#url').value = ''; $('#title').value = ''; touched = false; lastUrl = '';
   render();
-  setStatus(warn ? 'Aggiunto con titolo provvisorio: usa ✎ per modificarlo.' : 'Brano aggiunto ✓', warn ? 'err' : 'ok');
+  setStatus(warn ? 'Brano aggiunto con titolo provvisorio: usa ✎ per modificarlo.' : 'Brano aggiunto ✓', warn ? 'err' : 'ok');
 }
 
 async function editTrack(pid, tid){
   const t = (pl(pid) || {tracks:[]}).tracks.find(x => x.id === tid); if(!t) return;
-  const v = await ask({title:'Modifica brano', input:true, value:t.title, value2:t.author || '', ok:'Salva'});
-  if(v && v[0]){ t.title = v[0]; t.author = v[1]; t.ytFallback = null; save(); render(); }
+  const v = await ask({
+    title:'Modifica brano',
+    input:true,
+    label1:'Titolo brano',
+    placeholder1:'Titolo',
+    value:t.title,
+    label2:'Autore / Artista',
+    placeholder2:'Autore',
+    value2:t.author || '',
+    ok:'Salva'
+  });
+  if(v && v[0]){ t.title = v[0]; t.author = v[1]; t.ytFallback = null; save(); render(); toast('Brano aggiornato'); }
 }
 function rmTrack(pid, tid){
   const p = pl(pid); if(!p) return;
@@ -805,7 +913,6 @@ function ytFail(code){
 
 async function playTrack(pid, tid){
   const p = pl(pid), t = p && p.tracks.find(x => x.id === tid); if(!t) return;
-  // Ferma subito qualsiasi brano precedente e sincronizza subito l'interfaccia sull'ultimo cliccato
   if(yt && ytReady && yt.stopVideo) try{ yt.stopVideo(); }catch(e){}
   cur = {pid, tid};
   isPlaying = true;
@@ -891,7 +998,7 @@ function exportPl(all){
   if(!all && !p) return;
   const list = all ? S.playlists : [p];
   const data = {
-    app:'Secret Mix', version:3,
+    app:'Secret Mix', version:4,
     playlists:list.map(plItem => ({
       name:plItem.name,
       cover:plItem.cover || '',
@@ -911,7 +1018,7 @@ $('#file').onchange = async e => {
     list.forEach(pItem => {
       if(!pItem || !Array.isArray(pItem.tracks)) return;
       const tracks = pItem.tracks.map(t => {
-        const l = parseLink(t && t.url); if(!l || l.type !== 'track') return null;
+        const l = parseTrackLink(t && t.url); if(!l) return null;
         return {
           id:uid(), platform:l.platform, vid:l.id, url:l.url,
           title:String((t.title || '')).slice(0, 200) || defaultTitle(l),
