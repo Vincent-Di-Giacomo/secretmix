@@ -3,111 +3,129 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#000000">
-<title>MixRoom – Le tue playlist</title>
+<meta name="theme-color" content="#09090d">
+<title>Secret Mix – Le tue playlist</title>
 <style>
-/* ===== Variabili e base ===== */
-:root{--g:#1DB954;--bg:#121212;--p:#181818;--p2:#242424;--m:#b3b3b3;--r:#e5484d;--ph:76px}
+/* ===== Variabili e base (Palette Midnight Cyber-Coral) ===== */
+:root{
+  --acc:#8b5cf6;       /* Viola elettrico primario */
+  --acc2:#ec4899;      /* Rosa/Magenta per gradienti */
+  --acc-h:#a78bfa;     /* Hover primario */
+  --bg:#111118;        /* Pannelli scuri */
+  --p:#181822;         /* Card e player */
+  --p2:#222230;        /* Elementi attivi */
+  --m:#9ca3af;         /* Testo secondario */
+  --r:#e5484d;         /* Rosso Elimina */
+  --r-h:#ff5c61;
+  --ph:78px;
+}
 *{box-sizing:border-box;margin:0}
 html,body{height:100%}
-body{background:#000;color:#fff;font:14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;overflow:hidden}
+body{background:#09090d;color:#f3f4f6;font:14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;overflow:hidden}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 input{font:inherit;color:#fff}
-:focus-visible{outline:2px solid var(--g);outline-offset:2px}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 svg{display:block;fill:currentColor}
 [hidden]{display:none!important}
 a.ib{text-decoration:none}
-.note{background:#3a2c00;color:#ffd98a;border-radius:8px;padding:10px 14px;margin:14px 0 0;font-size:13px}
+.note{background:#2e1f10;color:#fcd34d;border:1px solid #78350f;border-radius:10px;padding:10px 14px;margin:14px 0 0;font-size:13px}
 
 /* ===== Layout ===== */
-.app{display:grid;grid-template-columns:270px 1fr;gap:8px;padding:8px;height:calc(100dvh - var(--ph))}
-.side{background:var(--bg);border-radius:10px;padding:16px 12px;display:flex;flex-direction:column;gap:10px;overflow:hidden}
-.logo{font-weight:800;font-size:21px;padding:0 8px 6px;letter-spacing:-.5px}
-.logo i{color:var(--g);font-style:normal}
-.main{background:linear-gradient(#2b2b55 0,var(--bg) 340px);border-radius:10px;overflow:auto;padding:0 24px 240px}
+.app{display:grid;grid-template-columns:285px 1fr;gap:8px;padding:8px;height:calc(100dvh - var(--ph))}
+.side{background:var(--bg);border:1px solid #1f1f2e;border-radius:12px;padding:16px 12px;display:flex;flex-direction:column;gap:10px;overflow:hidden}
+.logo{font-weight:900;font-size:22px;padding:0 8px 6px;letter-spacing:-.6px;display:flex;align-items:center;gap:6px}
+.logo i{background:linear-gradient(135deg,var(--acc),var(--acc2));-webkit-background-clip:text;-webkit-text-fill-color:transparent;font-style:normal}
+.main{background:linear-gradient(180deg,#251b47 0%,var(--bg) 340px);border:1px solid #1f1f2e;border-radius:12px;overflow:auto;padding:0 24px 240px}
 
 /* ===== Bottoni ===== */
-.btn{padding:9px 16px;border-radius:999px;font-weight:700;background:var(--p2);transition:.15s}
-.btn:hover{background:#363636;transform:scale(1.03)}
-.btn.prim{background:var(--g);color:#000}.btn.prim:hover{background:#1ed760}
-.btn.danger{background:var(--r)}
-.btn.ghost{background:none;border:1px solid #666}
+.btn{padding:9px 16px;border-radius:999px;font-weight:700;background:var(--p2);transition:.15s;display:inline-flex;align-items:center;gap:6px}
+.btn:hover{background:#2e2e40;transform:translateY(-1px)}
+.btn.prim{background:linear-gradient(135deg,var(--acc),#7c3aed);color:#fff;box-shadow:0 4px 14px #8b5cf640}
+.btn.prim:hover{background:linear-gradient(135deg,var(--acc-h),var(--acc))}
+.btn.danger{background:var(--r);color:#fff;box-shadow:0 4px 12px #e5484d33}
+.btn.danger:hover{background:var(--r-h)}
+.btn.ghost{background:none;border:1px solid #4b5563}
 .ib{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:var(--m);flex:none;transition:.15s}
-.ib:hover{color:#fff;background:#ffffff1f}
+.ib:hover{color:#fff;background:#ffffff1a}
+.ib.del-ico:hover{color:#fff;background:var(--r)}
 
 /* ===== Sidebar: elenco playlist ===== */
-#pls{flex:1;overflow:auto;display:flex;flex-direction:column;gap:2px}
-.pl{display:flex;align-items:center;gap:10px;padding:8px;border-radius:8px;cursor:pointer;color:var(--m);transition:.15s}
+#pls{flex:1;overflow:auto;display:flex;flex-direction:column;gap:4px}
+.pl{display:flex;align-items:center;gap:10px;padding:7px 8px;border-radius:10px;cursor:pointer;color:var(--m);transition:.15s}
 .pl:hover,.pl.on{background:var(--p2);color:#fff}
-.pl .ico{width:42px;height:42px;border-radius:6px;background:linear-gradient(135deg,#450af5,#8e8ee5);display:grid;place-items:center;flex:none;font-size:18px;color:#fff}
-.pl.on .ico{background:linear-gradient(135deg,#0d8f3f,var(--g))}
+.pl .ico{position:relative;width:44px;height:44px;border-radius:8px;background:linear-gradient(135deg,#312e81,#6d28d9);display:grid;place-items:center;flex:none;font-size:18px;color:#fff;overflow:hidden}
+.pl.on .ico{box-shadow:0 0 0 2px var(--acc)}
+.pl .ico img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .pl .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
-.pl small{display:block;font-weight:400;color:var(--m)}
-.pl .ib{opacity:0}.pl:hover .ib{opacity:1}
-@media(hover:none){.pl .ib{opacity:1}}
-.sidefoot{display:flex;flex-direction:column;gap:8px;border-top:1px solid #2a2a2a;padding-top:12px}
+.pl small{display:block;font-weight:400;color:var(--m);font-size:12px}
+.pl .act-grp{display:flex;gap:2px;opacity:0;transition:.15s}
+.pl:hover .act-grp{opacity:1}
+@media(hover:none){.pl .act-grp{opacity:1}}
+.sidefoot{display:flex;flex-direction:column;gap:8px;border-top:1px solid #1f1f2e;padding-top:12px}
 
 /* ===== Header playlist ===== */
-.top{display:none;position:sticky;top:0;z-index:5;align-items:center;gap:10px;padding:10px 0;background:#1d1d3a}
+.top{display:none;position:sticky;top:0;z-index:5;align-items:center;gap:10px;padding:10px 0;background:#191430ee;backdrop-filter:blur(8px)}
 .hero{display:flex;align-items:flex-end;gap:22px;padding:32px 0 16px}
-.cover{width:150px;height:150px;border-radius:8px;background:linear-gradient(135deg,#0d8f3f,var(--g));display:grid;place-items:center;font-size:64px;flex:none;box-shadow:0 8px 28px #0008}
-.hero h1{font-size:clamp(26px,5vw,52px);line-height:1.1;font-weight:800;letter-spacing:-1px;word-break:break-word}
+.cover{width:154px;height:154px;border-radius:12px;background:linear-gradient(135deg,var(--acc),var(--acc2));display:grid;place-items:center;font-size:64px;flex:none;box-shadow:0 12px 32px #0009;position:relative;overflow:hidden;cursor:pointer}
+.cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.cover-ov{position:absolute;inset:0;background:#0009;display:grid;place-items:center;font-size:13px;font-weight:700;opacity:0;transition:.2s;text-align:center;padding:8px}
+.cover:hover .cover-ov{opacity:1}
+.hero h1{font-size:clamp(26px,5vw,50px);line-height:1.1;font-weight:900;letter-spacing:-1px;word-break:break-word}
 .hero p{color:var(--m);margin-top:6px}
 .acts{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 18px}
 
 /* ===== Form aggiunta ===== */
 .add{display:flex;flex-wrap:wrap;gap:8px}
-.add input{background:#2a2a2a;border:1px solid transparent;border-radius:8px;padding:11px 13px;min-width:0}
-.add input:focus{outline:0;border-color:var(--g)}
-#url{flex:2 1 260px}#title{flex:1 1 200px}
+.add input{background:#1c1c28;border:1px solid #2e2e42;border-radius:10px;padding:11px 14px;min-width:0;transition:.15s}
+.add input:focus{outline:0;border-color:var(--acc);background:#222232}
+#url{flex:2 1 280px}#title{flex:1 1 200px}
 .st{min-height:20px;font-size:13px;margin:8px 0 14px;color:var(--m)}
-.st.ok{color:var(--g)}.st.err{color:#ffb454}
+.st.ok{color:#34d399}.st.err{color:#fbbf24}
 
 /* ===== Elenco brani ===== */
-.tr{display:grid;grid-template-columns:30px 48px 1fr auto auto auto;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;cursor:pointer}
-.tr:hover{background:#ffffff14}
-.tr.on .tt,.tr.on .n{color:var(--g)}
+.tr{display:grid;grid-template-columns:30px 48px 1fr auto auto auto;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;cursor:pointer;transition:.12s}
+.tr:hover{background:#ffffff0d}
+.tr.on{background:#8b5cf61a}
+.tr.on .tt,.tr.on .n{color:var(--acc-h)}
 .n{text-align:center;color:var(--m)}.n .pi{display:none}.tr:hover .n .nu{display:none}.tr:hover .n .pi{display:block;margin:auto;color:#fff}
 .inf{min-width:0}.tt{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .su{font-size:12px;color:var(--m);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .badge{font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px}
-.badge.youtube{background:#ff000026;color:#ff7b7b}.badge.spotify{background:#1db95426;color:var(--g)}
-.empty{text-align:center;color:var(--m);padding:40px 10px;border:1px dashed #444;border-radius:12px}
+.badge.youtube{background:#ef444422;color:#fca5a5}.badge.spotify{background:#8b5cf626;color:#c4b5fd}
+.empty{text-align:center;color:var(--m);padding:44px 16px;border:1px dashed #374151;border-radius:12px;line-height:1.6}
 
 /* ===== Player in basso ===== */
-.player{position:fixed;left:0;right:0;bottom:0;height:var(--ph);background:#000;border-top:1px solid #222;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;padding:0 16px;padding-bottom:env(safe-area-inset-bottom,0);z-index:20}
+.player{position:fixed;left:0;right:0;bottom:0;height:var(--ph);background:#0c0c12;border-top:1px solid #1f1f2e;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;padding:0 16px;padding-bottom:env(safe-area-inset-bottom,0);z-index:20}
 .np{min-width:0}.np b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.np span{color:var(--m);font-size:12px}
 .ctl{display:flex;align-items:center;gap:10px}
-.ctl .ib{width:38px;height:38px}.ctl .pp{width:44px;height:44px;background:#fff;color:#000}.ctl .pp:hover{transform:scale(1.07);background:#fff}
-.right{justify-self:end;display:flex}
+.ctl .ib{width:38px;height:38px}.ctl .pp{width:44px;height:44px;background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff;box-shadow:0 4px 14px #8b5cf650}.ctl .pp:hover{transform:scale(1.07)}
+.right{justify-self:end;display:flex;gap:4px}
 /* copertine */
-.th{position:relative;width:48px;height:48px;border-radius:6px;background:linear-gradient(135deg,#2a2a2a,#3d3d3d);overflow:hidden;display:grid;place-items:center;color:var(--m);flex:none}
+.th{position:relative;width:48px;height:48px;border-radius:8px;background:linear-gradient(135deg,#252536,#323248);overflow:hidden;display:grid;place-items:center;color:var(--m);flex:none}
 .th img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.cover{position:relative;overflow:hidden}.cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .npw{display:flex;align-items:center;gap:12px;min-width:0}.npw .th{width:52px;height:52px}
 
-/* ===== Embed (YouTube / Spotify) ===== */
-.embed{position:fixed;right:16px;bottom:calc(var(--ph) + 12px + env(safe-area-inset-bottom,0));width:340px;background:var(--p);border-radius:12px;overflow:hidden;box-shadow:0 8px 30px #000b;z-index:15;transition:transform .25s}
+/* ===== Embed Video (Solo YouTube su richiesta) ===== */
+.embed{position:fixed;right:16px;bottom:calc(var(--ph) + 12px + env(safe-area-inset-bottom,0));width:340px;background:var(--p);border:1px solid #2e2e42;border-radius:12px;overflow:hidden;box-shadow:0 12px 36px #000c;z-index:15;transition:transform .25s}
 .embed.hide{display:none}.embed.min{transform:translateY(calc(100% + 140px))}
 #ytBox{aspect-ratio:16/9;background:#000}#ytBox iframe{width:100%;height:100%;border:0}
-#spBox iframe{display:block;border:0}
 
 /* ===== Modale e toast ===== */
-#modal{position:fixed;inset:0;background:#000b;display:none;place-items:center;z-index:50;padding:16px}#modal.show{display:grid}
-.box{background:var(--p2);padding:22px;border-radius:14px;width:100%;max-width:380px;display:flex;flex-direction:column;gap:14px}
-.box h3{font-size:18px}.box p{color:var(--m)}
-.box input{background:#333;border:1px solid transparent;border-radius:8px;padding:11px 13px}.box input:focus{outline:0;border-color:var(--g)}
+#modal{position:fixed;inset:0;background:#000c;backdrop-filter:blur(4px);display:none;place-items:center;z-index:50;padding:16px}#modal.show{display:grid}
+.box{background:var(--p2);border:1px solid #35354a;padding:22px;border-radius:14px;width:100%;max-width:400px;display:flex;flex-direction:column;gap:14px}
+.box h3{font-size:18px}.box p{color:var(--m);font-size:13px;line-height:1.5}
+.box input{background:#161622;border:1px solid #35354a;border-radius:8px;padding:11px 13px}.box input:focus{outline:0;border-color:var(--acc)}
 .box .row{display:flex;justify-content:flex-end;gap:8px}
-#toast{position:fixed;left:50%;bottom:calc(var(--ph) + 20px);transform:translate(-50%,20px);background:#fff;color:#000;padding:10px 16px;border-radius:999px;font-weight:600;opacity:0;pointer-events:none;transition:.25s;z-index:60;max-width:90vw;text-align:center}
+#toast{position:fixed;left:50%;bottom:calc(var(--ph) + 20px);transform:translate(-50%,20px);background:#f3f4f6;color:#09090d;padding:10px 18px;border-radius:999px;font-weight:700;opacity:0;pointer-events:none;transition:.25s;z-index:60;max-width:90vw;text-align:center;box-shadow:0 8px 24px #0008}
 #toast.show{opacity:1;transform:translate(-50%,0)}#toast.err{background:var(--r);color:#fff}
 .scrim{position:fixed;inset:0;background:#0009;z-index:25;display:none}.scrim.show{display:block}
 
 /* ===== Mobile ===== */
 @media(max-width:800px){
   .app{grid-template-columns:1fr;padding:0;gap:0}
-  .main{border-radius:0;padding:0 14px 260px}
+  .main{border-radius:0;border:0;padding:0 14px 260px}
   .top{display:flex}
-  .side{position:fixed;z-index:30;left:0;top:0;bottom:var(--ph);width:84%;max-width:320px;border-radius:0;transform:translateX(-102%);transition:transform .25s}
+  .side{position:fixed;z-index:30;left:0;top:0;bottom:var(--ph);width:85%;max-width:320px;border-radius:0;transform:translateX(-102%);transition:transform .25s}
   .side.open{transform:none}
   .hero{padding:16px 0 12px;gap:14px}.cover{width:96px;height:96px;font-size:40px}
   .player{grid-template-columns:1fr auto auto;padding-left:10px;padding-right:10px;gap:6px}
@@ -120,24 +138,24 @@ a.ib{text-decoration:none}
 <body>
 
 <div class="app">
-  <!-- Sidebar playlist (su mobile diventa drawer) -->
+  <!-- Sidebar playlist -->
   <aside class="side" id="side">
-    <div class="logo">Mix<i>Room</i></div>
+    <div class="logo">Secret<i>Mix</i></div>
     <button class="btn prim" data-a="newpl">+ Nuova playlist</button>
     <div id="pls"></div>
     <div class="sidefoot">
-      <button class="btn" data-a="expall">Esporta tutte</button>
+      <button class="btn" data-a="expall">Esporta tutte (.json)</button>
       <button class="btn" data-a="imp">Importa file .json</button>
     </div>
   </aside>
 
   <main class="main">
     <header class="top"><button class="ib" id="burger" aria-label="Apri menu"><svg viewBox="0 0 24 24" width="24" height="24"><path d="M3 6h18v2H3zM3 11h18v2H3zM3 16h18v2H3z"/></svg></button><b id="topTitle"></b></header>
-    <div class="note" id="fnote" hidden><b>Aperto da file locale.</b> YouTube non può riprodurre da qui (errore 153): pubblica il file online (es. Netlify Drop o GitHub Pages) e apri il link. Su PC puoi anche avviare <code>python -m http.server</code> nella cartella e aprire <code>http://localhost:8000</code>.</div>
+    <div class="note" id="fnote" hidden><b>Aperto da file locale.</b> YouTube richiede un dominio web per riprodurre l'audio: pubblica questo file su GitHub Pages (es. <code>tuonome.github.io/secretmix</code>) oppure avvia <code>python -m http.server</code>.</div>
     <section class="hero" id="hero"></section>
     <section class="add">
-      <input id="url" type="text" inputmode="url" placeholder="Incolla un link YouTube o Spotify (brano)" autocomplete="off" aria-label="Link del brano">
-      <input id="title" type="text" placeholder="Titolo (automatico, modificabile)" maxlength="200" aria-label="Titolo del brano">
+      <input id="url" type="text" inputmode="url" placeholder="Incolla link YouTube o Spotify (brano o intera playlist)" autocomplete="off" aria-label="Link brano o playlist">
+      <input id="title" type="text" placeholder="Titolo (automatico per brani singoli)" maxlength="200" aria-label="Titolo del brano">
       <button class="btn prim" data-a="add">Aggiungi</button>
     </section>
     <div class="st" id="status" role="status"></div>
@@ -153,12 +171,16 @@ a.ib{text-decoration:none}
     <button class="ib pp" data-a="toggle" id="pp" aria-label="Play/Pausa"></button>
     <button class="ib" data-a="next" aria-label="Successivo"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg></button>
   </div>
-  <div class="right"><a class="ib" id="ext" href="#" target="_blank" rel="noopener" hidden title="Apri il brano su YouTube/Spotify" aria-label="Apri il brano su YouTube o Spotify"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M14 3h7v7h-2V6.4l-9.3 9.3-1.4-1.4L17.6 5H14zM5 5h6v2H5v12h12v-6h2v8H3V5z"/></svg></a><button class="ib" data-a="vid" aria-label="Mostra o nascondi il player"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M3 4h18v12H3zM8 20h8v-2H8z"/></svg></button></div>
+  <div class="right">
+    <a class="ib" id="ext" href="#" target="_blank" rel="noopener" hidden title="Apri link originale" aria-label="Apri link originale"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M14 3h7v7h-2V6.4l-9.3 9.3-1.4-1.4L17.6 5H14zM5 5h6v2H5v12h12v-6h2v8H3V5z"/></svg></a>
+    <button class="ib" data-a="vid" title="Mostra/nascondi video" aria-label="Mostra o nascondi video"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M3 4h18v12H3zM8 20h8v-2H8z"/></svg></button>
+  </div>
 </footer>
 
-<div class="embed hide" id="embed"><div id="ytBox"><div id="ytPlayer"></div></div><div id="spBox"></div></div>
+<div class="embed hide min" id="embed"><div id="ytBox"><div id="ytPlayer"></div></div></div>
 <div id="modal"></div><div id="toast"></div><div class="scrim" id="scrim"></div>
 <input type="file" id="file" accept=".json,application/json" hidden>
+<input type="file" id="covFile" accept="image/*" hidden>
 
 <script>
 /* ============ Utilità ============ */
@@ -171,9 +193,15 @@ const ICON = {
   mini:'<svg viewBox="0 0 24 24" width="16" height="16"><path d="M8 5v14l11-7z"/></svg>'
 };
 const PNAME = {youtube:'YouTube', spotify:'Spotify'};
-// Copertina: YouTube dalla miniatura ufficiale, Spotify dall’oEmbed (salvata nel brano)
+
 const thumbOf = t => t.platform === 'youtube' ? 'https://i.ytimg.com/vi/' + t.vid + '/mqdefault.jpg' : (t.thumb || '');
 const thumbImg = t => { const u = thumbOf(t); return u ? `<img src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''; };
+const plCoverImg = p => {
+  if(p.cover) return `<img src="${esc(p.cover)}" alt="">`;
+  if(p.tracks && p.tracks.length) return thumbImg(p.tracks[0]);
+  return '';
+};
+
 let toastT;
 function toast(msg, err){
   const t = $('#toast'); t.textContent = msg; t.className = 'show' + (err ? ' err' : '');
@@ -182,54 +210,87 @@ function toast(msg, err){
 function setStatus(msg, cls){ const s = $('#status'); s.textContent = msg || ''; s.className = 'st ' + (cls || ''); }
 
 /* ============ Stato + salvataggio locale ============ */
-const KEY = 'mixroom_v1';
+const KEY = 'secretmix_v1';
 let S = load();
 function load(){
   try{
-    const d = JSON.parse(localStorage.getItem(KEY));
+    const d = JSON.parse(localStorage.getItem(KEY)) || JSON.parse(localStorage.getItem('mixroom_v1'));
     if(d && Array.isArray(d.playlists) && d.playlists.length) return d;
   }catch(e){}
   const id = uid();
-  return {playlists:[{id, name:'La mia prima playlist', tracks:[]}], activeId:id};
+  return {playlists:[{id, name:'La mia prima playlist', cover:'', tracks:[]}], activeId:id};
 }
-function save(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} }
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){ toast('Spazio locale quasi pieno (prova immagini più leggere)', true); } }
 const pl = id => S.playlists.find(p => p.id === id);
 const active = () => pl(S.activeId) || S.playlists[0];
 
-/* ============ Link: riconoscimento e titolo (oEmbed) ============ */
+/* ============ Proxy CORS per metadati e ricerca ============ */
+async function fetchTextProxy(url){
+  const proxies = [
+    u => 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u),
+    u => 'https://corsproxy.io/?' + encodeURIComponent(u)
+  ];
+  for(const px of proxies){
+    const c = new AbortController(), to = setTimeout(() => c.abort(), 9000);
+    try{
+      const r = await fetch(px(url), {signal:c.signal});
+      if(r.ok) return await r.text();
+    }catch(e){} finally{ clearTimeout(to); }
+  }
+  return null;
+}
+
+/* ============ Riconoscimento Link (Brani & Playlist) ============ */
 function parseLink(raw){
   raw = (raw || '').trim(); if(!raw) return null;
   let u; try{ u = new URL(/^[a-z]+:\/\//i.test(raw) ? raw : 'https://' + raw); }catch(e){ return null; }
   const h = u.hostname.replace(/^www\.|^m\./, ''), p = u.pathname.split('/').filter(Boolean);
+
+  // YouTube Playlist
+  if((h === 'youtube.com' || h === 'music.youtube.com') && u.searchParams.get('list')){
+    const listId = u.searchParams.get('list');
+    if(/^[\w-]{10,}$/.test(listId) && (p[0] === 'playlist' || !u.searchParams.get('v'))){
+      return {platform:'youtube', type:'playlist', id:listId, url:'https://www.youtube.com/playlist?list=' + listId};
+    }
+  }
+  // YouTube Singolo Brano
   const ok = x => /^[\w-]{11}$/.test(x || '') ? x : null;
   let id = null;
   if(h === 'youtu.be') id = ok(p[0]);
   else if(h === 'youtube.com' || h === 'music.youtube.com' || h === 'youtube-nocookie.com')
     id = p[0] === 'watch' ? ok(u.searchParams.get('v')) : (['shorts','embed','live','v'].includes(p[0]) ? ok(p[1]) : null);
-  if(id) return {platform:'youtube', id, url:'https://www.youtube.com/watch?v=' + id};
+  if(id) return {platform:'youtube', type:'track', id, url:'https://www.youtube.com/watch?v=' + id};
+
+  // Spotify (Brano o Playlist)
   if(h === 'open.spotify.com'){
-    const i = p.indexOf('track');
-    if(i > -1 && /^[A-Za-z0-9]{22}$/.test(p[i+1] || '')) return {platform:'spotify', id:p[i+1], url:'https://open.spotify.com/track/' + p[i+1]};
+    const ti = p.indexOf('track');
+    if(ti > -1 && /^[A-Za-z0-9]{22}$/.test(p[ti+1] || ''))
+      return {platform:'spotify', type:'track', id:p[ti+1], url:'https://open.spotify.com/track/' + p[ti+1]};
+    const pi = p.indexOf('playlist');
+    if(pi > -1 && /^[A-Za-z0-9]{22}$/.test(p[pi+1] || ''))
+      return {platform:'spotify', type:'playlist', id:p[pi+1], url:'https://open.spotify.com/playlist/' + p[pi+1]};
   }
   return null;
 }
 const defaultTitle = l => l.platform === 'youtube' ? 'Video YouTube (' + l.id + ')' : 'Brano Spotify';
 
-// Spotify non espone l’artista via oEmbed: provo a leggerlo dalla pagina del brano tramite un proxy CORS pubblico.
-// Se fallisce resta vuoto e si può inserire a mano con ✎.
-async function spotifyArtist(url){
-  const proxies = [u => 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u), u => 'https://corsproxy.io/?' + encodeURIComponent(u)];
-  for(const px of proxies){
-    const c = new AbortController(), to = setTimeout(() => c.abort(), 8000);
-    try{
-      const r = await fetch(px(url), {signal:c.signal}); if(!r.ok) throw 0;
-      const doc = new DOMParser().parseFromString(await r.text(), 'text/html');
-      const m = doc.querySelector('meta[name="music:musician_description"],meta[property="music:musician_description"]');
-      const a = m && m.content.trim(); if(a) return a;
-    }catch(e){} finally{ clearTimeout(to); }
-  }
-  return '';
+/* ============ Recupero Info Brano & Risoluzione Audio Full ============ */
+async function spotifyMeta(url){
+  const html = await fetchTextProxy(url);
+  if(!html) return {author:''};
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const m = doc.querySelector('meta[name="music:musician_description"],meta[property="music:musician_description"]');
+  return {author: m ? m.content.trim() : ''};
 }
+
+// Trova l'ID video YouTube corrispondente a titolo + artista (per riproduzione integrale senza limiti)
+async function resolveYTId(query){
+  const html = await fetchTextProxy('https://www.youtube.com/results?search_query=' + encodeURIComponent(query + ' audio'));
+  if(!html) return null;
+  const m = html.match(/"videoId":"([\w-]{11})"/);
+  return m ? m[1] : null;
+}
+
 const infoCache = {};
 async function fetchInfo(l){
   if(infoCache[l.url]) return infoCache[l.url];
@@ -240,13 +301,90 @@ async function fetchInfo(l){
     if(!r.ok) throw 0;
     const j = await r.json(); let t = (j.title || '').trim();
     if(!t) throw 0;
-    let au = (j.author_name || '').replace(/\s*-\s*Topic$/i, '').trim();   // YouTube: nome del canale
-    if(!au && l.platform === 'spotify') au = await spotifyArtist(l.url);    // Spotify: l’oEmbed non lo fornisce
+    let au = (j.author_name || '').replace(/\s*-\s*Topic$/i, '').trim();
+    if(!au && l.platform === 'spotify'){
+      const sm = await spotifyMeta(l.url);
+      au = sm.author;
+    }
     return infoCache[l.url] = {title:t, thumb:j.thumbnail_url || '', author:au};
   }catch(e){ return null; } finally{ clearTimeout(to); }
 }
 
-/* ============ Modale (sostituisce prompt/confirm) ============ */
+/* ============ Importazione Intere Playlist (YouTube & Spotify) ============ */
+async function importRemotePlaylist(l){
+  setStatus('Scansione della playlist in corso (potrebbe richiedere qualche secondo)…');
+  if(l.platform === 'youtube'){
+    const html = await fetchTextProxy(l.url);
+    if(!html) return null;
+    const titleMatch = html.match(/<title>(.*?)<\/title>/i);
+    const plName = titleMatch ? titleMatch[1].replace(/\s*-\s*YouTube$/i, '').trim() : 'Playlist YouTube';
+    // Estrae i video dal JSON iniziale della pagina YouTube
+    const regex = /"playlistVideoRenderer":\{"videoId":"([\w-]{11})"[\s\S]*?"title":\{"runs":\[\{"text":"((?:[^"\\]|\\.)*)"\}/g;
+    const tracks = [], seen = new Set();
+    let m;
+    while((m = regex.exec(html)) !== null){
+      const vid = m[1];
+      if(seen.has(vid)) continue;
+      seen.add(vid);
+      let rawTitle = m[2];
+      try{ rawTitle = JSON.parse('"' + rawTitle + '"'); }catch(e){}
+      tracks.push({
+        id:uid(), platform:'youtube', vid,
+        url:'https://www.youtube.com/watch?v=' + vid,
+        title:rawTitle, author:'', thumb:'https://i.ytimg.com/vi/' + vid + '/mqdefault.jpg'
+      });
+    }
+    return tracks.length ? {name:plName, tracks} : null;
+  }
+
+  if(l.platform === 'spotify'){
+    // Usa la pagina embed di Spotify che contiene l'elenco tracce leggibile
+    const html = await fetchTextProxy('https://open.spotify.com/embed/playlist/' + l.id);
+    if(!html) return null;
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    const nextData = doc.getElementById('__NEXT_DATA__');
+    const tracks = [];
+    let plName = 'Playlist Spotify';
+
+    if(nextData){
+      try{
+        const json = JSON.parse(nextData.textContent);
+        const entity = json?.props?.pageProps?.state?.data?.entity;
+        if(entity?.name) plName = entity.name;
+        const list = entity?.trackList || [];
+        for(const item of list){
+          const trackId = (item.uri || '').split(':').pop();
+          if(!trackId) continue;
+          tracks.push({
+            id:uid(), platform:'spotify', vid:trackId,
+            url:'https://open.spotify.com/track/' + trackId,
+            title:item.title || 'Brano Spotify',
+            author:item.subtitle || '',
+            thumb:''
+          });
+        }
+      }catch(e){}
+    }
+    // Fallback regex se __NEXT_DATA__ cambia struttura
+    if(!tracks.length){
+      const trackIds = [...new Set([...html.matchAll(/spotify:track:([A-Za-z0-9]{22})/g)].map(x => x[1]))];
+      for(const tid of trackIds){
+        const u = 'https://open.spotify.com/track/' + tid;
+        const info = await fetchInfo({platform:'spotify', url:u});
+        tracks.push({
+          id:uid(), platform:'spotify', vid:tid, url:u,
+          title:info ? info.title : 'Brano Spotify',
+          author:info ? info.author : '',
+          thumb:info ? info.thumb : ''
+        });
+      }
+    }
+    return tracks.length ? {name:plName, tracks} : null;
+  }
+  return null;
+}
+
+/* ============ Modale ============ */
 function ask({title, text, value, value2, input, ok = 'OK', danger}){
   return new Promise(res => {
     const m = $('#modal');
@@ -268,42 +406,90 @@ function render(){ renderSide(); renderHero(); renderTracks(); renderPlayer(); }
 function renderSide(){
   $('#pls').innerHTML = S.playlists.map(p => `
     <div class="pl ${p.id === S.activeId ? 'on' : ''}" data-a="sel" data-id="${p.id}">
-      <span class="ico">♪</span>
+      <span class="ico">♪${plCoverImg(p)}</span>
       <span class="nm">${esc(p.name)}<small>${p.tracks.length} ${p.tracks.length === 1 ? 'brano' : 'brani'}</small></span>
-      <button class="ib" data-a="ren" data-id="${p.id}" title="Rinomina" aria-label="Rinomina">✎</button>
-      <button class="ib" data-a="del" data-id="${p.id}" title="Elimina" aria-label="Elimina">✕</button>
+      <div class="act-grp">
+        <button class="ib" data-a="cov" data-id="${p.id}" title="Cambia copertina" aria-label="Cambia copertina">🖼</button>
+        <button class="ib" data-a="ren" data-id="${p.id}" title="Rinomina" aria-label="Rinomina">✎</button>
+        <button class="ib del-ico" data-a="del" data-id="${p.id}" title="Elimina" aria-label="Elimina">✕</button>
+      </div>
     </div>`).join('');
 }
 
 function renderHero(){
   const p = active();
   $('#topTitle').textContent = p.name;
-  $('#hero').innerHTML = `<div class="cover">♫${p.tracks.length ? thumbImg(p.tracks[0]) : ''}</div><div><p>Playlist</p><h1>${esc(p.name)}</h1><p>${p.tracks.length} ${p.tracks.length === 1 ? 'brano' : 'brani'}</p></div>`;
-  // pulsanti azioni della playlist
+  $('#hero').innerHTML = `
+    <div class="cover" data-a="cov" data-id="${p.id}" title="Clicca per cambiare immagine copertina">
+      ♫${plCoverImg(p)}
+      <div class="cover-ov">Cambia<br>immagine</div>
+    </div>
+    <div>
+      <p>Playlist</p>
+      <h1>${esc(p.name)}</h1>
+      <p>${p.tracks.length} ${p.tracks.length === 1 ? 'brano' : 'brani'}</p>
+    </div>`;
   let a = $('#acts');
   if(!a){ a = document.createElement('div'); a.id = 'acts'; a.className = 'acts'; $('#hero').after(a); }
-  a.innerHTML = `<button class="btn prim" data-a="playall">▶ Riproduci</button><button class="btn" data-a="ren">Rinomina</button><button class="btn" data-a="exp">Esporta</button><button class="btn" data-a="del">Elimina</button>`;
+  a.innerHTML = `
+    <button class="btn prim" data-a="playall">▶ Riproduci</button>
+    <button class="btn" data-a="cov" data-id="${p.id}">Copertina</button>
+    <button class="btn" data-a="ren">Rinomina</button>
+    <button class="btn" data-a="exp">Esporta</button>
+    <button class="btn danger" data-a="del">Elimina</button>`;
 }
 
 function renderTracks(){
   const p = active();
-  if(!p.tracks.length){ $('#tracks').innerHTML = '<div class="empty">Questa playlist è vuota.<br>Incolla qui sopra un link YouTube o Spotify per aggiungere il primo brano.</div>'; return; }
+  if(!p.tracks.length){
+    $('#tracks').innerHTML = '<div class="empty">Questa playlist è vuota.<br>Incolla qui sopra il link di un <b>singolo brano</b> oppure di un\'<b>intera playlist</b> YouTube o Spotify.</div>';
+    return;
+  }
   $('#tracks').innerHTML = p.tracks.map((t, i) => `
     <div class="tr ${cur.tid === t.id ? 'on' : ''}" data-a="play" data-id="${p.id}" data-t="${t.id}">
       <span class="n"><span class="nu">${cur.tid === t.id && isPlaying ? '♪' : i + 1}</span><span class="pi">${ICON.mini}</span></span>
       <span class="th">♪${thumbImg(t)}</span>
       <div class="inf"><div class="tt">${esc(t.title)}</div><div class="su">${esc(t.author || '')}</div></div>
       <span class="badge ${t.platform}">${PNAME[t.platform]}</span>
-      <button class="ib" data-a="edit" data-id="${p.id}" data-t="${t.id}" title="Modifica titolo" aria-label="Modifica titolo">✎</button>
-      <button class="ib" data-a="rm" data-id="${p.id}" data-t="${t.id}" title="Rimuovi" aria-label="Rimuovi">✕</button>
+      <button class="ib" data-a="edit" data-id="${p.id}" data-t="${t.id}" title="Modifica" aria-label="Modifica">✎</button>
+      <button class="ib del-ico" data-a="rm" data-id="${p.id}" data-t="${t.id}" title="Rimuovi" aria-label="Rimuovi">✕</button>
     </div>`).join('');
 }
 
-/* ============ Azioni playlist ============ */
+/* ============ Azioni playlist & Copertina personalizzata ============ */
+let covTargetId = null;
+function triggerCoverUpload(id){
+  covTargetId = id;
+  $('#covFile').click();
+}
+$('#covFile').onchange = e => {
+  const f = e.target.files[0]; e.target.value = '';
+  const p = pl(covTargetId);
+  if(!f || !p) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    const img = new Image();
+    img.onload = () => {
+      // Ridimensiona a max 320x320 per non saturare localStorage
+      const canvas = document.createElement('canvas');
+      const max = 320;
+      let w = img.width, h = img.height;
+      if(w > h){ if(w > max){ h = Math.round(h * max / w); w = max; } }
+      else { if(h > max){ w = Math.round(w * max / h); h = max; } }
+      canvas.width = w; canvas.height = h;
+      canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+      p.cover = canvas.toDataURL('image/jpeg', 0.82);
+      save(); render(); toast('Copertina aggiornata');
+    };
+    img.src = ev.target.result;
+  };
+  reader.readAsDataURL(f);
+};
+
 async function newPl(){
   const name = await ask({title:'Nuova playlist', input:true, value:'', ok:'Crea'});
   if(!name) return;
-  const p = {id:uid(), name, tracks:[]};
+  const p = {id:uid(), name, cover:'', tracks:[]};
   S.playlists.push(p); S.activeId = p.id; save(); render(); closeDrawer();
 }
 async function renamePl(id){
@@ -313,250 +499,18 @@ async function renamePl(id){
 }
 async function delPl(id){
   const p = pl(id); if(!p) return;
-  if(!await ask({title:'Eliminare «' + p.name + '»?', text:'L’operazione non si può annullare.', ok:'Elimina', danger:true})) return;
+  if(!await ask({title:'Eliminare «' + p.name + '»?', text:'Tutti i brani al suo interno verranno rimossi.', ok:'Elimina', danger:true})) return;
   if(cur.pid === id) stopAll();
   S.playlists = S.playlists.filter(x => x.id !== id);
-  if(!S.playlists.length) S.playlists.push({id:uid(), name:'Nuova playlist', tracks:[]});
+  if(!S.playlists.length) S.playlists.push({id:uid(), name:'Nuova playlist', cover:'', tracks:[]});
   if(!pl(S.activeId)) S.activeId = S.playlists[0].id;
   save(); render();
 }
 
-/* ============ Aggiunta brani ============ */
+/* ============ Aggiunta brani o playlist ============ */
 let touched = false, lastUrl = '';
 $('#url').addEventListener('input', async () => {
   const v = $('#url').value; lastUrl = v;
   if(!v.trim()){ setStatus(''); return; }
   const l = parseLink(v);
-  if(!l){ setStatus('Link non riconosciuto: usa un link YouTube o il link di un brano Spotify.', 'err'); return; }
-  setStatus('Recupero del titolo…');
-  const info = await fetchInfo(l);
-  if(lastUrl !== v) return; // l’utente ha già cambiato link
-  if(info){ if(!touched) $('#title').value = info.title; setStatus('Titolo trovato ✓ Puoi modificarlo prima di aggiungere.', 'ok'); }
-  else setStatus('Titolo non recuperabile in automatico: scrivilo a mano (o modificalo dopo con ✎).', 'err');
-});
-$('#title').addEventListener('input', () => touched = $('#title').value.trim().length > 0);
-['#url', '#title'].forEach(s => $(s).addEventListener('keydown', e => { if(e.key === 'Enter') addTrack(); }));
-
-async function addTrack(){
-  const l = parseLink($('#url').value);
-  if(!l){ setStatus('Inserisci un link valido di YouTube o Spotify (brano).', 'err'); return; }
-  let title = $('#title').value.trim(), warn = false;
-  setStatus('Recupero dei dati del brano…');
-  const info = await fetchInfo(l);
-  if(!title && info) title = info.title;
-  if(!title){ title = defaultTitle(l); warn = true; }
-  active().tracks.push({id:uid(), platform:l.platform, vid:l.id, url:l.url, title, author:info ? info.author : '', thumb:info ? info.thumb : ''});
-  save(); $('#url').value = ''; $('#title').value = ''; touched = false; lastUrl = '';
-  render();
-  const noAuth = info && !info.author;
-  setStatus(warn ? 'Aggiunto con titolo provvisorio: usa ✎ per modificarlo.' : noAuth ? 'Brano aggiunto ✓ (autore non trovato: puoi inserirlo con ✎)' : 'Brano aggiunto ✓', warn ? 'err' : 'ok');
-}
-async function editTrack(pid, tid){
-  const t = (pl(pid) || {tracks:[]}).tracks.find(x => x.id === tid); if(!t) return;
-  const v = await ask({title:'Modifica brano', input:true, value:t.title, value2:t.author || '', ok:'Salva'});
-  if(v && v[0]){ t.title = v[0]; t.author = v[1]; save(); render(); }
-}
-function rmTrack(pid, tid){
-  const p = pl(pid); if(!p) return;
-  p.tracks = p.tracks.filter(x => x.id !== tid); save(); render(); toast('Brano rimosso');
-}
-
-/* ============ Player ============ */
-let cur = {}, isPlaying = false, yt = null, ytReady = false, ytWant = null, ytPromise = null;
-const curTrack = () => { const p = pl(cur.pid); return p && p.tracks.find(x => x.id === cur.tid); };
-
-function loadYT(){
-  if(window.YT && window.YT.Player) return Promise.resolve(true);
-  if(ytPromise) return ytPromise;
-  ytPromise = new Promise(res => {
-    window.onYouTubeIframeAPIReady = () => res(true);
-    const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api';
-    s.onerror = () => { ytPromise = null; res(false); };
-    document.head.appendChild(s);
-  });
-  return ytPromise;
-}
-async function playYT(id){
-  ytWant = id;
-  if(spCtl){ try{ spCtl.pause(); }catch(e){} } else $('#spBox').innerHTML = '';
-  $('#spBox').style.display = 'none'; $('#ytBox').style.display = ''; showEmbed(!videoPref);
-  if(!await loadYT()){ toast('Impossibile caricare YouTube. Controlla la connessione.', true); return; }
-  if(yt && ytReady){ yt.loadVideoById(id); return; }
-  if(yt) return; // sta ancora inizializzando: onReady caricherà ytWant
-  yt = new YT.Player('ytPlayer', {
-    width:'100%', height:'100%', videoId:id,
-    playerVars:Object.assign({autoplay:1, playsinline:1, rel:0}, location.protocol.startsWith('http') ? {origin:location.origin} : {}),
-    events:{
-      onReady:e => { ytReady = true; e.target.loadVideoById(ytWant); },
-      onStateChange:e => {
-        const ct = curTrack(); if(ct && ct.platform !== 'youtube') return;
-        if(e.data === 0) next();                                     // finito → brano successivo
-        if(e.data === 1 || e.data === 2){ isPlaying = e.data === 1; renderPlayer(); renderTracks(); }
-      },
-      onError:e => ytFail(e.data)
-    }
-  });
-}
-function ytFail(code){
-  isPlaying = false; renderPlayer(); renderTracks();
-  if(code === 100){ toast('Video non disponibile: passo al successivo.', true); setTimeout(next, 1800); }
-  else if(location.protocol === 'file:') toast('YouTube non riproduce da file locale (errore ' + code + '). Carica il file su un hosting oppure usa ↗ per aprire il video.', true);
-  else if(code === 101 || code === 150){ toast('Questo video non permette l’embed: passo al successivo.', true); setTimeout(next, 1800); }
-  else toast('Errore YouTube ' + code + '. Usa ↗ per aprire il video.', true);
-}
-let spAPI = null, spCtl = null, spEnded = false;
-window.onSpotifyIframeApiReady = api => { spAPI = api; };
-(function(){ const sc = document.createElement('script'); sc.src = 'https://open.spotify.com/embed/iframe-api/v1'; sc.async = true; document.head.appendChild(sc); })();
-function playSP(id){
-  if(yt && ytReady) try{ yt.pauseVideo(); }catch(e){}
-  $('#ytBox').style.display = 'none'; $('#spBox').style.display = ''; showEmbed(false); spEnded = false;
-  if(!spTold){ spTold = true; toast('Spotify: per la canzone intera serve essere loggati a Spotify nel browser (solo da PC), altrimenti sono anteprime da 30 s'); }
-  const uri = 'spotify:track:' + id;
-  if(spCtl){ spCtl.loadUri(uri); spCtl.play(); return; }
-  if(spAPI){
-    $('#spBox').innerHTML = '<div id="spEl"></div>';
-    spAPI.createController($('#spEl'), {width:'100%', height:152, uri}, c => {
-      spCtl = c;
-      c.addListener('ready', () => c.play());
-      c.addListener('playback_update', e => {
-        const d = e.data, ct = curTrack(); if(!ct || ct.platform !== 'spotify') return;
-        isPlaying = !d.isPaused; renderPlayer(); renderTracks();
-        if(d.duration > 0 && d.position >= d.duration && !spEnded){ spEnded = true; next(); }
-      });
-    });
-    return;
-  }
-  // Fallback: embed semplice (serve premere play nel player Spotify)
-  $('#spBox').innerHTML = `<iframe src="https://open.spotify.com/embed/track/${id}?utm_source=generator&theme=0" width="100%" height="152" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>`;
-  toast('Premi play nel player Spotify (senza login sono anteprime da 30 s)');
-}
-// YouTube: il video resta nascosto (l’audio parte lo stesso); Spotify: il player deve restare visibile (login e controlli)
-let videoPref = false, spTold = false;
-function showEmbed(minimize){ const e = $('#embed'); e.classList.remove('hide'); e.classList.toggle('min', !!minimize); }
-
-function playTrack(pid, tid){
-  const p = pl(pid), t = p && p.tracks.find(x => x.id === tid); if(!t) return;
-  cur = {pid, tid}; isPlaying = true;
-  t.platform === 'youtube' ? playYT(t.vid) : playSP(t.vid);
-  renderTracks(); renderPlayer();
-}
-function next(){
-  const p = pl(cur.pid); if(!p) return;
-  const i = p.tracks.findIndex(x => x.id === cur.tid);
-  if(i > -1 && i < p.tracks.length - 1) playTrack(p.id, p.tracks[i + 1].id);
-  else if(i === -1 && p.tracks.length) playTrack(p.id, p.tracks[0].id);
-  else { isPlaying = false; renderPlayer(); renderTracks(); toast('Fine della playlist'); }
-}
-function prev(){
-  const p = pl(cur.pid); if(!p) return;
-  const t = curTrack();
-  if(t && t.platform === 'youtube' && yt && ytReady && yt.getCurrentTime() > 3){ yt.seekTo(0); return; }
-  const i = p.tracks.findIndex(x => x.id === cur.tid);
-  if(i > 0) playTrack(p.id, p.tracks[i - 1].id);
-}
-function toggle(){
-  if(!cur.tid){
-    const p = active();
-    p.tracks.length ? playTrack(p.id, p.tracks[0].id) : toast('Aggiungi prima un brano');
-    return;
-  }
-  const t = curTrack();
-  if(t && t.platform === 'youtube' && yt && ytReady) isPlaying ? yt.pauseVideo() : yt.playVideo();
-  else if(t && t.platform === 'spotify' && spCtl) spCtl.togglePlay();
-  else toast('Per Spotify usa i controlli nel player');
-}
-function stopAll(){
-  if(yt && ytReady) try{ yt.stopVideo(); }catch(e){}
-  if(spCtl) try{ spCtl.pause(); }catch(e){}
-  $('#spBox').innerHTML = ''; spCtl = null; $('#embed').classList.add('hide'); cur = {}; isPlaying = false;
-}
-function renderPlayer(){
-  const t = curTrack(), p = pl(cur.pid);
-  $('#npT').textContent = t ? t.title : 'Nessun brano';
-  $('#npS').textContent = t ? (t.author || p.name) : 'Scegli un brano per iniziare';
-  $('#pp').innerHTML = isPlaying ? ICON.pause : ICON.play;
-  $('#npI').innerHTML = '♪' + (t ? thumbImg(t) : '');
-  const x = $('#ext'); x.hidden = !t; if(t) x.href = t.url;
-}
-
-/* ============ Esporta / Importa ============ */
-function download(name, obj){
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([JSON.stringify(obj, null, 2)], {type:'application/json'}));
-  a.download = name; document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1500);
-}
-function exportPl(all){
-  const list = all ? S.playlists : [active()];
-  const data = {app:'MixRoom', version:1, playlists:list.map(p => ({name:p.name, tracks:p.tracks.map(t => ({title:t.title, author:t.author || '', url:t.url, thumb:t.thumb || ''}))}))};
-  download(all ? 'mixroom-tutte-le-playlist.json' : 'playlist-' + (active().name.replace(/[^\w-]+/g, '_') || 'export') + '.json', data);
-  toast(all ? 'Playlist esportate' : 'Playlist esportata');
-}
-$('#file').onchange = async e => {
-  const f = e.target.files[0]; e.target.value = ''; if(!f) return;
-  try{
-    const d = JSON.parse(await f.text());
-    const list = Array.isArray(d) ? d : (d.playlists || (d.tracks ? [d] : null));
-    if(!list) throw 0;
-    let n = 0, tc = 0;
-    list.forEach(p => {
-      if(!p || !Array.isArray(p.tracks)) return;
-      const tracks = p.tracks.map(t => {
-        const l = parseLink(t && t.url); if(!l) return null;
-        return {id:uid(), platform:l.platform, vid:l.id, url:l.url, title:String((t.title || '')).slice(0, 200) || defaultTitle(l), author:typeof t.author === 'string' ? t.author.slice(0, 120) : undefined, thumb:(typeof t.thumb === 'string' && /^https:\/\//.test(t.thumb)) ? t.thumb : ''};
-      }).filter(Boolean);
-      const base = String(p.name || 'Playlist importata').slice(0, 120); let name = base, k = 2;
-      while(S.playlists.some(x => x.name === name)) name = base + ' (' + k++ + ')'; // non sovrascrive mai
-      S.playlists.push({id:uid(), name, tracks}); n++; tc += tracks.length;
-    });
-    if(!n) throw 0;
-    save(); render(); ensureMeta(); toast('Importate ' + n + (n === 1 ? ' playlist' : ' playlist') + ' (' + tc + ' brani)');
-  }catch(err){ toast('File non valido: scegli un .json esportato da MixRoom', true); }
-};
-
-/* ============ Eventi (delegati) ============ */
-function closeDrawer(){ $('#side').classList.remove('open'); $('#scrim').classList.remove('show'); }
-$('#burger').onclick = () => { $('#side').classList.add('open'); $('#scrim').classList.add('show'); };
-$('#scrim').onclick = closeDrawer;
-
-document.addEventListener('click', e => {
-  const b = e.target.closest('[data-a]'); if(!b) return;
-  const {a, id, t} = b.dataset;
-  const A = {
-    sel:() => { S.activeId = id; save(); render(); closeDrawer(); },
-    newpl:newPl, add:addTrack, prev, next, toggle,
-    ren:() => renamePl(id || S.activeId),
-    del:() => delPl(id || S.activeId),
-    play:() => playTrack(id, t),
-    playall:() => { const p = active(); p.tracks.length ? playTrack(p.id, p.tracks[0].id) : toast('La playlist è vuota'); },
-    edit:() => editTrack(id, t),
-    rm:() => rmTrack(id, t),
-    exp:() => exportPl(false), expall:() => exportPl(true),
-    imp:() => $('#file').click(),
-    vid:() => {
-      const e = $('#embed'); if(e.classList.contains('hide')) return;
-      e.classList.toggle('min');
-      const t = curTrack(); if(t && t.platform === 'youtube') videoPref = !e.classList.contains('min');
-    }
-  };
-  if(A[a]) A[a]();
-});
-
-// Completa i brani già salvati a cui mancano autore o copertina Spotify
-async function ensureMeta(){
-  let ch = false;
-  for(const p of S.playlists) for(const t of p.tracks){
-    if(t.author === undefined || (t.platform === 'spotify' && !t.thumb)){
-      const i = await fetchInfo({platform:t.platform, url:t.url});
-      if(i){ if(t.author === undefined) t.author = i.author; if(!t.thumb) t.thumb = i.thumb; ch = true; }
-    }
-  }
-  if(ch){ save(); render(); }
-}
-loadYT();      // precarica l’API di YouTube, così il primo play parte subito dopo il click
-render();
-if(location.protocol === 'file:') $('#fnote').hidden = false;
-ensureMeta();
-</script>
-</body>
-</html>
+  if(!l){ setStatus('Link non riconosciuto: incolla un link YouTube o Spotify (brano o playlist).', 'err'); return; }
