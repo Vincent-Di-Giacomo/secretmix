@@ -17,7 +17,7 @@
   --m:#9ca3af;         /* Testo secondario */
   --r:#e5484d;         /* Rosso Elimina */
   --r-h:#ff5c61;
-  --ph:78px;
+  --ph:96px;
 }
 *{box-sizing:border-box;margin:0}
 html,body{height:100%}
@@ -39,11 +39,12 @@ a.ib{text-decoration:none}
 .main{background:linear-gradient(180deg,#251b47 0%,var(--bg) 340px);border:1px solid #1f1f2e;border-radius:12px;overflow:auto;padding:0 24px 240px;display:flex;flex-direction:column}
 
 /* ===== Schermata Iniziale (Nessuna Playlist) ===== */
-.welcome{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:40px 20px;max-width:480px;margin:auto}
+.welcome{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:40px 20px;max-width:500px;margin:auto}
 .welcome-ico{width:84px;height:84px;border-radius:24px;background:linear-gradient(135deg,var(--acc),var(--acc2));display:grid;place-items:center;font-size:38px;margin-bottom:20px;box-shadow:0 16px 40px #8b5cf640}
 .welcome h2{font-size:28px;font-weight:900;letter-spacing:-.6px;margin-bottom:10px}
-.welcome p{color:var(--m);font-size:15px;line-height:1.5;margin-bottom:26px}
-.welcome .btn.prim{padding:14px 28px;font-size:16px}
+.welcome p{color:var(--m);font-size:15px;line-height:1.5;margin-bottom:24px}
+.welcome-acts{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+.welcome .btn{padding:13px 24px;font-size:15px}
 
 /* ===== Bottoni ===== */
 .btn{padding:9px 16px;border-radius:999px;font-weight:700;background:var(--p2);transition:.15s;display:inline-flex;align-items:center;justify-content:center;gap:6px}
@@ -83,7 +84,7 @@ a.ib{text-decoration:none}
 .hero p{color:var(--m);margin-top:6px}
 .acts{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 18px}
 
-/* ===== Form aggiunta ===== */
+/* ===== Form aggiunta brano ===== */
 .add{display:flex;flex-wrap:wrap;gap:8px}
 .add input{background:#1c1c28;border:1px solid #2e2e42;border-radius:10px;padding:11px 14px;min-width:0;transition:.15s}
 .add input:focus{outline:0;border-color:var(--acc);background:#222232}
@@ -103,28 +104,34 @@ a.ib{text-decoration:none}
 .badge.youtube{background:#ef444422;color:#fca5a5}.badge.spotify{background:#8b5cf626;color:#c4b5fd}
 .empty{text-align:center;color:var(--m);padding:44px 16px;border:1px dashed #374151;border-radius:12px;line-height:1.6}
 
-/* ===== Player in basso ===== */
-.player{position:fixed;left:0;right:0;bottom:0;height:var(--ph);background:#0c0c12;border-top:1px solid #1f1f2e;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;padding:0 16px;padding-bottom:env(safe-area-inset-bottom,0);z-index:20}
+/* ===== Player fisso + Barra di avanzamento ===== */
+.player{position:fixed;left:0;right:0;bottom:0;height:var(--ph);background:#0c0c12;border-top:1px solid #1f1f2e;display:flex;flex-direction:column;justify-content:center;gap:6px;padding:6px 16px calc(6px + env(safe-area-inset-bottom,0));z-index:20}
+.player-main{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;width:100%}
+.seek-row{display:flex;align-items:center;gap:10px;width:100%;max-width:680px;margin:0 auto;font-size:11px;color:var(--m);font-variant-numeric:tabular-nums}
+.seek-wrap{position:relative;flex:1;height:18px;display:flex;align-items:center;cursor:pointer;touch-action:none}
+.seek-track{width:100%;height:4px;border-radius:999px;background:#2a2a3c;overflow:hidden;pointer-events:none}
+.seek-fill{height:100%;width:0%;background:linear-gradient(90deg,var(--acc),var(--acc2));border-radius:999px;transition:width .08s linear}
+.seek-wrap:hover .seek-track{height:6px}
 .np{min-width:0}.np b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.np span{color:var(--m);font-size:12px}
 .ctl{display:flex;align-items:center;gap:10px}
-.ctl .ib{width:38px;height:38px}.ctl .pp{width:44px;height:44px;background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff;box-shadow:0 4px 14px #8b5cf650}.ctl .pp:hover{transform:scale(1.07)}
+.ctl .ib{width:38px;height:38px}.ctl .pp{width:42px;height:42px;background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff;box-shadow:0 4px 14px #8b5cf650}.ctl .pp:hover{transform:scale(1.07)}
 .right{justify-self:end;display:flex;gap:4px}
 /* copertine */
 .th{position:relative;width:48px;height:48px;border-radius:8px;background:linear-gradient(135deg,#252536,#323248);overflow:hidden;display:grid;place-items:center;color:var(--m);flex:none}
 .th img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.npw{display:flex;align-items:center;gap:12px;min-width:0}.npw .th{width:52px;height:52px}
+.npw{display:flex;align-items:center;gap:12px;min-width:0}.npw .th{width:48px;height:48px}
 
 /* ===== Embed Video (Solo YouTube su richiesta) ===== */
 .embed{position:fixed;right:16px;bottom:calc(var(--ph) + 12px + env(safe-area-inset-bottom,0));width:340px;background:var(--p);border:1px solid #2e2e42;border-radius:12px;overflow:hidden;box-shadow:0 12px 36px #000c;z-index:15;transition:transform .25s}
-.embed.hide{display:none}.embed.min{transform:translateY(calc(100% + 140px))}
+.embed.hide{display:none}.embed.min{transform:translateY(calc(100% + 160px))}
 #ytBox{aspect-ratio:16/9;background:#000}#ytBox iframe{width:100%;height:100%;border:0}
 
 /* ===== Modale e toast ===== */
 #modal{position:fixed;inset:0;background:#000c;backdrop-filter:blur(4px);display:none;place-items:center;z-index:50;padding:16px}#modal.show{display:grid}
-.box{background:var(--p2);border:1px solid #35354a;padding:22px;border-radius:14px;width:100%;max-width:400px;display:flex;flex-direction:column;gap:14px}
+.box{background:var(--p2);border:1px solid #35354a;padding:22px;border-radius:14px;width:100%;max-width:410px;display:flex;flex-direction:column;gap:14px}
 .box h3{font-size:18px}.box p{color:var(--m);font-size:13px;line-height:1.5}
 .box input{background:#161622;border:1px solid #35354a;border-radius:8px;padding:11px 13px}.box input:focus{outline:0;border-color:var(--acc)}
-.box .row{display:flex;justify-content:flex-end;gap:8px}
+.box .row{display:flex;justify-content:flex-end;gap:8px;margin-top:4px}
 #toast{position:fixed;left:50%;bottom:calc(var(--ph) + 20px);transform:translate(-50%,20px);background:#f3f4f6;color:#09090d;padding:10px 18px;border-radius:999px;font-weight:700;opacity:0;pointer-events:none;transition:.25s;z-index:60;max-width:90vw;text-align:center;box-shadow:0 8px 24px #0008}
 #toast.show{opacity:1;transform:translate(-50%,0)}#toast.err{background:var(--r);color:#fff}
 .scrim{position:fixed;inset:0;background:#0009;z-index:25;display:none}.scrim.show{display:block}
@@ -137,7 +144,7 @@ a.ib{text-decoration:none}
   .side{position:fixed;z-index:30;left:0;top:0;bottom:var(--ph);width:85%;max-width:320px;border-radius:0;transform:translateX(-102%);transition:transform .25s}
   .side.open{transform:none}
   .hero{padding:16px 0 12px;gap:14px}.cover{width:96px;height:96px;font-size:40px}
-  .player{grid-template-columns:1fr auto auto;padding-left:10px;padding-right:10px;gap:6px}
+  .player-main{grid-template-columns:1fr auto auto;gap:6px}
   .ctl{gap:2px}.ctl .ib{width:36px;height:36px}
   .embed{left:8px;right:8px;width:auto;max-width:480px;margin:0 auto}
   .tr{grid-template-columns:20px 44px 1fr auto auto;gap:6px;padding:8px 4px}.tr .badge{display:none}.th,.npw .th{width:44px;height:44px}
@@ -151,6 +158,7 @@ a.ib{text-decoration:none}
   <aside class="side" id="side">
     <div class="logo">Secret<i>Mix</i></div>
     <button class="btn prim" type="button" data-a="newpl">+ Nuova playlist</button>
+    <button class="btn" type="button" data-a="loadpl">Carica playlist</button>
     <div id="pls"></div>
     <div class="sidefoot">
       <button class="btn" type="button" id="btnExpAll" data-a="expall">Esporta tutte (.json)</button>
@@ -170,8 +178,11 @@ a.ib{text-decoration:none}
     <section class="welcome" id="welcomeView">
       <div class="welcome-ico">♫</div>
       <h2>Benvenuto su Secret Mix</h2>
-      <p>Crea la tua prima playlist per iniziare ad aggiungere brani o intere playlist da YouTube e Spotify.</p>
-      <button class="btn prim" type="button" data-a="newpl">+ Crea la tua prima playlist</button>
+      <p>Crea una nuova playlist oppure carica una playlist esistente da YouTube o Spotify.</p>
+      <div class="welcome-acts">
+        <button class="btn prim" type="button" data-a="newpl">+ Nuova playlist</button>
+        <button class="btn" type="button" data-a="loadpl">Carica playlist</button>
+      </div>
     </section>
 
     <!-- Vista 2: Workspace Playlist attiva -->
@@ -179,7 +190,7 @@ a.ib{text-decoration:none}
       <section class="hero" id="hero"></section>
       <div class="acts" id="acts"></div>
       <section class="add">
-        <input id="url" type="text" inputmode="url" placeholder="Incolla link YouTube o Spotify (brano o intera playlist)" autocomplete="off" aria-label="Link brano o playlist">
+        <input id="url" type="text" inputmode="url" placeholder="Incolla un brano" autocomplete="off" aria-label="Incolla un brano">
         <input id="title" type="text" placeholder="Titolo (automatico, modificabile)" maxlength="200" aria-label="Titolo del brano">
         <button class="btn prim" type="button" data-a="add">Aggiungi</button>
       </section>
@@ -189,17 +200,26 @@ a.ib{text-decoration:none}
   </main>
 </div>
 
-<!-- Player fisso (nascosto finché non esiste almeno una playlist) -->
+<!-- Player fisso con barra di avanzamento -->
 <footer class="player" id="playerBar" hidden>
-  <div class="npw"><span class="th" id="npI">♪</span><div class="np"><b id="npT">Nessun brano</b><span id="npS">Scegli un brano per iniziare</span></div></div>
-  <div class="ctl">
-    <button class="ib" type="button" data-a="prev" aria-label="Precedente"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M6 6h2v12H6zM9.5 12 18 18V6z"/></svg></button>
-    <button class="ib pp" type="button" data-a="toggle" id="pp" aria-label="Play/Pausa"></button>
-    <button class="ib" type="button" data-a="next" aria-label="Successivo"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg></button>
+  <div class="seek-row">
+    <span id="tCur">0:00</span>
+    <div class="seek-wrap" id="seekWrap" role="slider" aria-label="Avanzamento brano" tabindex="0">
+      <div class="seek-track"><div class="seek-fill" id="seekFill"></div></div>
+    </div>
+    <span id="tDur">0:00</span>
   </div>
-  <div class="right">
-    <a class="ib" id="ext" href="#" target="_blank" rel="noopener" hidden title="Apri link originale" aria-label="Apri link originale"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M14 3h7v7h-2V6.4l-9.3 9.3-1.4-1.4L17.6 5H14zM5 5h6v2H5v12h12v-6h2v8H3V5z"/></svg></a>
-    <button class="ib" type="button" data-a="vid" title="Mostra/nascondi video" aria-label="Mostra o nascondi video"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M3 4h18v12H3zM8 20h8v-2H8z"/></svg></button>
+  <div class="player-main">
+    <div class="npw"><span class="th" id="npI">♪</span><div class="np"><b id="npT">Nessun brano</b><span id="npS">Scegli un brano per iniziare</span></div></div>
+    <div class="ctl">
+      <button class="ib" type="button" data-a="prev" aria-label="Precedente"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M6 6h2v12H6zM9.5 12 18 18V6z"/></svg></button>
+      <button class="ib pp" type="button" data-a="toggle" id="pp" aria-label="Play/Pausa"></button>
+      <button class="ib" type="button" data-a="next" aria-label="Successivo"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg></button>
+    </div>
+    <div class="right">
+      <a class="ib" id="ext" href="#" target="_blank" rel="noopener" hidden title="Apri link originale" aria-label="Apri link originale"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M14 3h7v7h-2V6.4l-9.3 9.3-1.4-1.4L17.6 5H14zM5 5h6v2H5v12h12v-6h2v8H3V5z"/></svg></a>
+      <button class="ib" type="button" data-a="vid" title="Mostra/nascondi video" aria-label="Mostra o nascondi video"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M3 4h18v12H3zM8 20h8v-2H8z"/></svg></button>
+    </div>
   </div>
 </footer>
 
@@ -213,6 +233,11 @@ a.ib{text-decoration:none}
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+const fmtTime = sec => {
+  if(!isFinite(sec) || sec < 0) return '0:00';
+  const m = Math.floor(sec / 60), s = Math.floor(sec % 60);
+  return m + ':' + (s < 10 ? '0' : '') + s;
+};
 const ICON = {
   play:'<svg viewBox="0 0 24 24" width="22" height="22"><path d="M8 5v14l11-7z"/></svg>',
   pause:'<svg viewBox="0 0 24 24" width="22" height="22"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>',
@@ -237,11 +262,11 @@ function toast(msg, err){
 function setStatus(msg, cls){ const s = $('#status'); s.textContent = msg || ''; s.className = 'st ' + (cls || ''); }
 
 /* ============ Stato + salvataggio locale ============ */
-const KEY = 'secretmix_v2';
+const KEY = 'secretmix_v3';
 let S = load();
 function load(){
   try{
-    const d = JSON.parse(localStorage.getItem(KEY));
+    const d = JSON.parse(localStorage.getItem(KEY)) || JSON.parse(localStorage.getItem('secretmix_v2'));
     if(d && Array.isArray(d.playlists)) return d;
   }catch(e){}
   return {playlists:[], activeId:null};
@@ -257,19 +282,23 @@ const active = () => pl(S.activeId) || S.playlists[0] || null;
 async function fetchTextProxy(url){
   const proxies = [
     u => 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u),
-    u => 'https://corsproxy.io/?' + encodeURIComponent(u)
+    u => 'https://corsproxy.io/?' + encodeURIComponent(u),
+    u => 'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(u)
   ];
   for(const px of proxies){
     const c = new AbortController(), to = setTimeout(() => c.abort(), 9000);
     try{
       const r = await fetch(px(url), {signal:c.signal});
-      if(r.ok) return await r.text();
+      if(r.ok){
+        const txt = await r.text();
+        if(txt && txt.length > 200) return txt;
+      }
     }catch(e){} finally{ clearTimeout(to); }
   }
   return null;
 }
 
-/* ============ Riconoscimento Link (Brani & Playlist) ============ */
+/* ============ Riconoscimento Link ============ */
 function parseLink(raw){
   raw = (raw || '').trim(); if(!raw) return null;
   let u; try{ u = new URL(/^[a-z]+:\/\//i.test(raw) ? raw : 'https://' + raw); }catch(e){ return null; }
@@ -278,7 +307,7 @@ function parseLink(raw){
   // YouTube Playlist
   if((h === 'youtube.com' || h === 'music.youtube.com') && u.searchParams.get('list')){
     const listId = u.searchParams.get('list');
-    if(/^[\w-]{10,}$/.test(listId) && (p[0] === 'playlist' || !u.searchParams.get('v'))){
+    if(/^[\w-]{6,}$/.test(listId) && (p[0] === 'playlist' || !u.searchParams.get('v'))){
       return {platform:'youtube', type:'playlist', id:listId, url:'https://www.youtube.com/playlist?list=' + listId};
     }
   }
@@ -339,17 +368,16 @@ async function fetchInfo(l){
 }
 
 /* ============ Importazione Intere Playlist (YouTube & Spotify) ============ */
-async function importRemotePlaylist(l){
-  setStatus('Scansione della playlist in corso…');
+async function fetchRemotePlaylistTracks(l){
   if(l.platform === 'youtube'){
     const html = await fetchTextProxy(l.url);
-    if(!html) return null;
-    const titleMatch = html.match(/<title>(.*?)<\/title>/i);
-    const plName = titleMatch ? titleMatch[1].replace(/\s*-\s*YouTube$/i, '').trim() : 'Playlist YouTube';
-    const regex = /"playlistVideoRenderer":\{"videoId":"([\w-]{11})"[\s\S]*?"title":\{"runs":\[\{"text":"((?:[^"\\]|\\.)*)"\}/g;
+    if(!html) return [];
     const tracks = [], seen = new Set();
+
+    // Metodo 1: playlistVideoRenderer
+    const r1 = /"playlistVideoRenderer":\{"videoId":"([\w-]{11})"[\s\S]*?"title":\{"runs":\[\{"text":"((?:[^"\\]|\\.)*)"\}/g;
     let m;
-    while((m = regex.exec(html)) !== null){
+    while((m = r1.exec(html)) !== null){
       const vid = m[1];
       if(seen.has(vid)) continue;
       seen.add(vid);
@@ -361,59 +389,79 @@ async function importRemotePlaylist(l){
         title:rawTitle, author:'', thumb:'https://i.ytimg.com/vi/' + vid + '/mqdefault.jpg'
       });
     }
-    return tracks.length ? {name:plName, tracks} : null;
+    if(tracks.length) return tracks;
+
+    // Metodo 2: videoId + title runs generici se layout diverso
+    const r2 = /"videoId":"([\w-]{11})"[\s\S]{0,600}?"title":\{"runs":\[\{"text":"((?:[^"\\]|\\.)*)"\}/g;
+    while((m = r2.exec(html)) !== null){
+      const vid = m[1];
+      if(seen.has(vid)) continue;
+      seen.add(vid);
+      let rawTitle = m[2];
+      try{ rawTitle = JSON.parse('"' + rawTitle + '"'); }catch(e){}
+      tracks.push({
+        id:uid(), platform:'youtube', vid,
+        url:'https://www.youtube.com/watch?v=' + vid,
+        title:rawTitle, author:'', thumb:'https://i.ytimg.com/vi/' + vid + '/mqdefault.jpg'
+      });
+    }
+    return tracks;
   }
 
   if(l.platform === 'spotify'){
     const html = await fetchTextProxy('https://open.spotify.com/embed/playlist/' + l.id);
-    if(!html) return null;
+    if(!html) return [];
     const doc = new DOMParser().parseFromString(html, 'text/html');
     const nextData = doc.getElementById('__NEXT_DATA__');
     const tracks = [];
-    let plName = 'Playlist Spotify';
 
     if(nextData){
       try{
         const json = JSON.parse(nextData.textContent);
-        const entity = json?.props?.pageProps?.state?.data?.entity;
-        if(entity?.name) plName = entity.name;
-        const list = entity?.trackList || [];
-        for(const item of list){
-          const trackId = (item.uri || '').split(':').pop();
-          if(!trackId) continue;
-          tracks.push({
-            id:uid(), platform:'spotify', vid:trackId,
-            url:'https://open.spotify.com/track/' + trackId,
-            title:item.title || 'Brano Spotify',
-            author:item.subtitle || '',
-            thumb:''
-          });
-        }
+        const walk = obj => {
+          if(!obj || typeof obj !== 'object') return;
+          if(Array.isArray(obj.trackList)){
+            for(const item of obj.trackList){
+              const trackId = (item.uri || '').split(':').pop();
+              if(!trackId) continue;
+              tracks.push({
+                id:uid(), platform:'spotify', vid:trackId,
+                url:'https://open.spotify.com/track/' + trackId,
+                title:item.title || 'Brano Spotify',
+                author:item.subtitle || '',
+                thumb:''
+              });
+            }
+            return;
+          }
+          for(const k of Object.keys(obj)) walk(obj[k]);
+        };
+        walk(json);
       }catch(e){}
     }
-    if(!tracks.length){
-      const trackIds = [...new Set([...html.matchAll(/spotify:track:([A-Za-z0-9]{22})/g)].map(x => x[1]))];
-      for(const tid of trackIds){
-        const u = 'https://open.spotify.com/track/' + tid;
-        const info = await fetchInfo({platform:'spotify', url:u});
-        tracks.push({
-          id:uid(), platform:'spotify', vid:tid, url:u,
-          title:info ? info.title : 'Brano Spotify',
-          author:info ? info.author : '',
-          thumb:info ? info.thumb : ''
-        });
-      }
+    if(tracks.length) return tracks;
+
+    const trackIds = [...new Set([...html.matchAll(/spotify:track:([A-Za-z0-9]{22})/g)].map(x => x[1]))];
+    for(const tid of trackIds){
+      const u = 'https://open.spotify.com/track/' + tid;
+      const info = await fetchInfo({platform:'spotify', url:u});
+      tracks.push({
+        id:uid(), platform:'spotify', vid:tid, url:u,
+        title:info ? info.title : 'Brano Spotify',
+        author:info ? info.author : '',
+        thumb:info ? info.thumb : ''
+      });
     }
-    return tracks.length ? {name:plName, tracks} : null;
+    return tracks;
   }
-  return null;
+  return [];
 }
 
-/* ============ Modale ============ */
+/* ============ Modali ============ */
 function ask({title, text, value, value2, input, ok = 'OK', danger}){
   return new Promise(res => {
     const m = $('#modal');
-    m.innerHTML = `<div class="box"><h3>${esc(title)}</h3>${text ? `<p>${esc(text)}</p>` : ''}${input ? `<input id="mi" value="${esc(value || '')}" maxlength="200" placeholder="${value2 !== undefined ? 'Titolo' : 'Nome della playlist'}">` : ''}${value2 !== undefined ? `<input id="mi2" value="${esc(value2)}" maxlength="120" placeholder="Autore">` : ''}<div class="row"><button class="btn ghost" type="button" id="mc">Annulla</button><button class="btn ${danger ? 'danger' : 'prim'}" type="button" id="mo">${esc(ok)}</button></div></div>`;
+    m.innerHTML = `<div class="box"><h3>${esc(title)}</h3>${text ? `<p>${esc(text)}</p>` : ''}${input ? `<input id="mi" value="${esc(value || '')}" maxlength="200" placeholder="${value2 !== undefined ? 'Link playlist YouTube o Spotify' : 'Nome della playlist'}">` : ''}${value2 !== undefined ? `<input id="mi2" value="${esc(value2)}" maxlength="300" placeholder="Link playlist YouTube o Spotify">` : ''}<div class="row"><button class="btn ghost" type="button" id="mc">Annulla</button><button class="btn ${danger ? 'danger' : 'prim'}" type="button" id="mo">${esc(ok)}</button></div></div>`;
     m.classList.add('show');
     const i = $('#mi'); if(i){ i.focus(); i.select(); } else $('#mo').focus();
     const done = v => { m.classList.remove('show'); m.innerHTML = ''; res(v); };
@@ -447,7 +495,7 @@ function render(){
 
 function renderSide(){
   if(!S.playlists.length){
-    $('#pls').innerHTML = '<div class="pl-empty-side">Nessuna playlist.<br>Premi <b>+ Nuova playlist</b> per iniziare.</div>';
+    $('#pls').innerHTML = '<div class="pl-empty-side">Nessuna playlist.<br>Premi <b>+ Nuova playlist</b> o <b>Carica playlist</b>.</div>';
     return;
   }
   $('#pls').innerHTML = S.playlists.map(p => `
@@ -488,7 +536,7 @@ function renderTracks(){
   const p = active();
   if(!p) return;
   if(!p.tracks.length){
-    $('#tracks').innerHTML = '<div class="empty">Questa playlist è vuota.<br>Incolla qui sopra il link di un <b>singolo brano</b> oppure di un\'<b>intera playlist</b> YouTube o Spotify.</div>';
+    $('#tracks').innerHTML = '<div class="empty">Questa playlist è vuota.<br>Usa il campo qui sopra per aggiungere un brano.</div>';
     return;
   }
   $('#tracks').innerHTML = p.tracks.map((t, i) => `
@@ -537,11 +585,40 @@ async function newPl(){
   const p = {id:uid(), name, cover:'', tracks:[]};
   S.playlists.push(p);
   S.activeId = p.id;
-  save();
-  render();
-  closeDrawer();
+  save(); render(); closeDrawer();
   toast('Playlist «' + name + '» creata');
 }
+
+async function loadPlFromLink(){
+  const res = await ask({
+    title:'Carica playlist',
+    text:'Inserisci il nome della playlist e incolla il link della playlist su YouTube o Spotify.',
+    input:true,
+    value:'',
+    value2:'',
+    ok:'Carica'
+  });
+  if(!res) return;
+  const [rawName, rawUrl] = res;
+  const l = parseLink(rawUrl);
+  if(!l || l.type !== 'playlist'){
+    toast('Link playlist non valido: incolla un link playlist YouTube o Spotify.', true);
+    return;
+  }
+  toast('Caricamento playlist in corso…');
+  const tracks = await fetchRemotePlaylistTracks(l);
+  if(!tracks.length){
+    toast('Nessun brano trovato dal link. Controlla che il link sia corretto.', true);
+    return;
+  }
+  const finalName = (rawName || (l.platform === 'youtube' ? 'Playlist YouTube' : 'Playlist Spotify')).slice(0, 120);
+  const p = {id:uid(), name:finalName, cover:'', tracks};
+  S.playlists.push(p);
+  S.activeId = p.id;
+  save(); render(); closeDrawer(); ensureMeta();
+  toast(`Playlist «${finalName}» caricata (${tracks.length} brani)`);
+}
+
 async function renamePl(id){
   const p = pl(id); if(!p) return;
   const name = await ask({title:'Rinomina playlist', input:true, value:p.name, ok:'Salva'});
@@ -556,17 +633,13 @@ async function delPl(id){
   save(); render();
 }
 
-/* ============ Aggiunta brani o playlist ============ */
+/* ============ Aggiunta singolo brano ============ */
 let touched = false, lastUrl = '';
 $('#url').addEventListener('input', async () => {
   const v = $('#url').value; lastUrl = v;
   if(!v.trim()){ setStatus(''); return; }
   const l = parseLink(v);
-  if(!l){ setStatus('Link non riconosciuto: incolla un link YouTube o Spotify (brano o playlist).', 'err'); return; }
-  if(l.type === 'playlist'){
-    setStatus(`Playlist ${PNAME[l.platform]} rilevata ✓ Premi Aggiungi per importare tutti i brani.`, 'ok');
-    return;
-  }
+  if(!l){ setStatus('Link non riconosciuto: incolla il link di un brano YouTube o Spotify.', 'err'); return; }
   setStatus('Recupero titolo e autore…');
   const info = await fetchInfo(l);
   if(lastUrl !== v) return;
@@ -585,33 +658,8 @@ async function addTrack(){
   const p = active();
   if(!p){ toast('Crea prima una playlist', true); return; }
   const l = parseLink($('#url').value);
-  if(!l){ setStatus('Inserisci un link valido di YouTube o Spotify.', 'err'); return; }
+  if(!l){ setStatus('Inserisci un link valido di un brano YouTube o Spotify.', 'err'); return; }
 
-  // Caso 1: Intera Playlist
-  if(l.type === 'playlist'){
-    const res = await importRemotePlaylist(l);
-    if(!res || !res.tracks.length){
-      setStatus('Impossibile leggere la playlist (assicurati che sia pubblica).', 'err');
-      return;
-    }
-    const choice = await ask({
-      title:`Trovati ${res.tracks.length} brani`,
-      text:`Vuoi creare una nuova playlist «${res.name}» oppure aggiungerli a «${p.name}»?`,
-      ok:'Crea nuova playlist'
-    });
-    if(choice){
-      const np = {id:uid(), name:res.name, cover:'', tracks:res.tracks};
-      S.playlists.push(np); S.activeId = np.id;
-    } else {
-      p.tracks.push(...res.tracks);
-    }
-    save(); $('#url').value = ''; $('#title').value = ''; touched = false; lastUrl = '';
-    render(); ensureMeta();
-    setStatus(`Importati ${res.tracks.length} brani ✓`, 'ok');
-    return;
-  }
-
-  // Caso 2: Singolo Brano
   let title = $('#title').value.trim(), warn = false;
   setStatus('Recupero dei dati del brano…');
   const info = await fetchInfo(l);
@@ -636,9 +684,59 @@ function rmTrack(pid, tid){
   p.tracks = p.tracks.filter(x => x.id !== tid); save(); render(); toast('Brano rimosso');
 }
 
-/* ============ Player Unificato (Zero Pop-up Spotify, Audio Completo ovunque) ============ */
-let cur = {}, isPlaying = false, yt = null, ytReady = false, ytWant = null, ytPromise = null, videoPref = false;
+/* ============ Player Unificato + Barra di Avanzamento ============ */
+let cur = {}, isPlaying = false, yt = null, ytReady = false, ytWant = null, ytPromise = null, videoPref = false, seekTimer = null;
 const curTrack = () => { const p = pl(cur.pid); return p && p.tracks.find(x => x.id === cur.tid); };
+
+function updateSeekUI(){
+  const dur = (yt && ytReady && yt.getDuration) ? yt.getDuration() : 0;
+  const pos = (yt && ytReady && yt.getCurrentTime) ? yt.getCurrentTime() : 0;
+  const pct = dur > 0 ? Math.min(100, Math.max(0, (pos / dur) * 100)) : 0;
+  $('#seekFill').style.width = pct + '%';
+  $('#tCur').textContent = fmtTime(pos);
+  $('#tDur').textContent = fmtTime(dur);
+}
+
+function startSeekLoop(){
+  clearInterval(seekTimer);
+  seekTimer = setInterval(updateSeekUI, 400);
+}
+
+function seekToRatio(ratio){
+  if(!yt || !ytReady || !yt.getDuration) return;
+  const dur = yt.getDuration();
+  if(dur > 0){
+    const target = Math.min(dur, Math.max(0, ratio * dur));
+    yt.seekTo(target, true);
+    updateSeekUI();
+  }
+}
+
+(function initSeekBar(){
+  const wrap = $('#seekWrap');
+  let dragging = false;
+  const calcRatio = e => {
+    const rect = wrap.getBoundingClientRect();
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    return Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
+  };
+  wrap.addEventListener('pointerdown', e => {
+    dragging = true;
+    wrap.setPointerCapture(e.pointerId);
+    seekToRatio(calcRatio(e));
+  });
+  wrap.addEventListener('pointermove', e => {
+    if(dragging) seekToRatio(calcRatio(e));
+  });
+  wrap.addEventListener('pointerup', e => {
+    if(dragging){ dragging = false; seekToRatio(calcRatio(e)); }
+  });
+  wrap.addEventListener('keydown', e => {
+    if(!yt || !ytReady || !yt.getCurrentTime) return;
+    if(e.key === 'ArrowRight') yt.seekTo(yt.getCurrentTime() + 5, true);
+    if(e.key === 'ArrowLeft') yt.seekTo(Math.max(0, yt.getCurrentTime() - 5), true);
+  });
+})();
 
 function loadYT(){
   if(window.YT && window.YT.Player) return Promise.resolve(true);
@@ -661,17 +759,31 @@ function showEmbed(minimize){
 async function playStream(ytId){
   ytWant = ytId;
   showEmbed(!videoPref);
-  if(!await loadYT()){ toast('Impossibile caricare il motore audio. Controlla la connessione.', true); return; }
-  if(yt && ytReady){ yt.loadVideoById(ytId); return; }
+  if(!await loadYT()){ toast('Impossibile caricare il motore audio.', true); return; }
+  if(yt && ytReady){
+    yt.stopVideo();
+    yt.loadVideoById({videoId:ytId, startSeconds:0});
+    startSeekLoop();
+    return;
+  }
   if(yt) return;
   yt = new YT.Player('ytPlayer', {
     width:'100%', height:'100%', videoId:ytId,
     playerVars:Object.assign({autoplay:1, playsinline:1, rel:0}, location.protocol.startsWith('http') ? {origin:location.origin} : {}),
     events:{
-      onReady:e => { ytReady = true; e.target.loadVideoById(ytWant); },
+      onReady:e => {
+        ytReady = true;
+        e.target.loadVideoById({videoId:ytWant, startSeconds:0});
+        startSeekLoop();
+      },
       onStateChange:e => {
         if(e.data === 0) next();
-        if(e.data === 1 || e.data === 2){ isPlaying = e.data === 1; renderPlayer(); renderTracks(); }
+        if(e.data === 1 || e.data === 2 || e.data === 3){
+          isPlaying = (e.data === 1 || e.data === 3);
+          renderPlayer();
+          renderTracks();
+          updateSeekUI();
+        }
       },
       onError:e => ytFail(e.data)
     }
@@ -681,20 +793,27 @@ async function playStream(ytId){
 function ytFail(code){
   isPlaying = false; renderPlayer(); renderTracks();
   if(code === 100 || code === 101 || code === 150){
-    toast('Traccia non riproducibile direttamente: passo alla successiva.', true);
-    setTimeout(next, 1500);
+    toast('Brano non riproducibile direttamente: passo al successivo.', true);
+    setTimeout(next, 1400);
   } else if(location.protocol === 'file:'){
-    toast('Apri Secret Mix da GitHub Pages (https) per avviare la riproduzione.', true);
+    toast('Apri Secret Mix da GitHub Pages (https) per riprodurre.', true);
   } else {
-    toast('Errore di riproduzione (' + code + '). Passo al brano successivo.', true);
-    setTimeout(next, 1500);
+    toast('Errore di riproduzione (' + code + '). Passo al successivo.', true);
+    setTimeout(next, 1400);
   }
 }
 
 async function playTrack(pid, tid){
   const p = pl(pid), t = p && p.tracks.find(x => x.id === tid); if(!t) return;
-  cur = {pid, tid}; isPlaying = true;
-  renderTracks(); renderPlayer();
+  // Ferma subito qualsiasi brano precedente e sincronizza subito l'interfaccia sull'ultimo cliccato
+  if(yt && ytReady && yt.stopVideo) try{ yt.stopVideo(); }catch(e){}
+  cur = {pid, tid};
+  isPlaying = true;
+  $('#seekFill').style.width = '0%';
+  $('#tCur').textContent = '0:00';
+  $('#tDur').textContent = '0:00';
+  renderTracks();
+  renderPlayer();
 
   if(t.platform === 'youtube'){
     playStream(t.vid);
@@ -706,7 +825,6 @@ async function playTrack(pid, tid){
     return;
   }
 
-  toast('Caricamento brano completo…');
   const q = [t.title, t.author].filter(Boolean).join(' ');
   const resolvedId = await resolveYTId(q);
   if(cur.tid !== tid) return;
@@ -716,7 +834,7 @@ async function playTrack(pid, tid){
     playStream(resolvedId);
   } else {
     isPlaying = false; renderPlayer(); renderTracks();
-    toast('Traccia audio non trovata automaticamente. Usa ↗ per aprirla su Spotify.', true);
+    toast('Traccia non trovata automaticamente. Usa ↗ per aprirla.', true);
   }
 }
 
@@ -729,7 +847,7 @@ function next(){
 }
 function prev(){
   const p = pl(cur.pid); if(!p) return;
-  if(yt && ytReady && yt.getCurrentTime && yt.getCurrentTime() > 3){ yt.seekTo(0); return; }
+  if(yt && ytReady && yt.getCurrentTime && yt.getCurrentTime() > 3){ yt.seekTo(0, true); return; }
   const i = p.tracks.findIndex(x => x.id === cur.tid);
   if(i > 0) playTrack(p.id, p.tracks[i - 1].id);
 }
@@ -740,11 +858,17 @@ function toggle(){
     else toast('Aggiungi prima un brano');
     return;
   }
-  if(yt && ytReady) isPlaying ? yt.pauseVideo() : yt.playVideo();
+  if(yt && ytReady){
+    isPlaying ? yt.pauseVideo() : yt.playVideo();
+  }
 }
 function stopAll(){
+  clearInterval(seekTimer);
   if(yt && ytReady) try{ yt.stopVideo(); }catch(e){}
   $('#embed').classList.add('hide'); cur = {}; isPlaying = false;
+  $('#seekFill').style.width = '0%';
+  $('#tCur').textContent = '0:00';
+  $('#tDur').textContent = '0:00';
 }
 function renderPlayer(){
   const t = curTrack(), p = pl(cur.pid);
@@ -767,7 +891,7 @@ function exportPl(all){
   if(!all && !p) return;
   const list = all ? S.playlists : [p];
   const data = {
-    app:'Secret Mix', version:2,
+    app:'Secret Mix', version:3,
     playlists:list.map(plItem => ({
       name:plItem.name,
       cover:plItem.cover || '',
@@ -819,7 +943,9 @@ document.addEventListener('click', e => {
   const {a, id, t} = b.dataset;
   const A = {
     sel:() => { S.activeId = id; save(); render(); closeDrawer(); },
-    newpl:newPl, add:addTrack, prev, next, toggle,
+    newpl:newPl,
+    loadpl:loadPlFromLink,
+    add:addTrack, prev, next, toggle,
     cov:() => triggerCoverUpload(id || S.activeId),
     ren:() => renamePl(id || S.activeId),
     del:() => delPl(id || S.activeId),
