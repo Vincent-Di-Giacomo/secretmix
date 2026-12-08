@@ -1,10 +1,12 @@
 {
   "name": "secretmix-spotify-extractor",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
-  "description": "Local Playwright service for importing public Spotify playlist metadata into Secret Mix without Spotify OAuth or Premium.",
-  "engines": { "node": ">=22" },
+  "description": "Chromium-based public Spotify metadata extractor and strict YouTube version matcher for Secret Mix (no Spotify OAuth/Premium).",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "start": "node server.mjs",
     "check": "node --check server.mjs"

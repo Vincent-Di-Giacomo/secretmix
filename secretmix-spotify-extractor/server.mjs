@@ -8,7 +8,7 @@ const MAX_BODY = 24 * 1024;
 const REQUEST_TIMEOUT_MS = 240_000;
 const MAX_SCROLL_STEPS = 700;
 const MAX_CONCURRENT = 1;
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
 
 let browserPromise = null;
 let activeJobs = 0;
@@ -100,13 +100,29 @@ function parseSpotifyUrl(input, expectedType) {
   return { type, id };
 }
 
-function parseDuration(text) {
-  const matches = String(text || '').match(/\b\d{1,3}:\d{2}(?::\d{2})?\b/g);
+function parseDuration(value) {
+  if (typeof value === 'number' && Number.isFinite(value) && value > 0) {
+    return Math.round(value > 10_000 ? value / 1000 : value);
+  }
+  const text = String(value || '').trim();
+  if (!text) return 0;
+  // ISO-8601, ad esempio PT3M42S.
+  const iso = text.match(/^PT(?:(\d+(?:\.\d+)?)H)?(?:(\d+(?:\.\d+)?)M)?(?:(\d+(?:\.\d+)?)S)?$/i);
+  if (iso) {
+    const seconds = Number(iso[1] || 0) * 3600 + Number(iso[2] || 0) * 60 + Number(iso[3] || 0);
+    return seconds > 0 ? Math.round(seconds) : 0;
+  }
+  // Spotify può esporre la durata come millisecondi o secondi numerici.
+  if (/^\d+(?:\.\d+)?$/.test(text)) {
+    const numeric = Number(text);
+    return numeric > 0 ? Math.round(numeric > 10_000 ? numeric / 1000 : numeric) : 0;
+  }
+  const matches = text.match(/\b\d{1,3}:\d{2}(?::\d{2})?\b/g);
   if (!matches || !matches.length) return 0;
-  const value = matches[matches.length - 1].split(':').map(Number);
-  if (value.some(n => !Number.isFinite(n))) return 0;
-  if (value.length === 2) return value[0] * 60 + value[1];
-  return value[0] * 3600 + value[1] * 60 + value[2];
+  const parts = matches[matches.length - 1].split(':').map(Number);
+  if (parts.some(n => !Number.isFinite(n))) return 0;
+  if (parts.length === 2) return parts[0] * 60 + parts[1];
+  return parts[0] * 3600 + parts[1] * 60 + parts[2];
 }
 
 function parseCount(text) {
@@ -162,11 +178,30 @@ function artistFromText(raw) {
   return '';
 }
 
+function artistFromDescription(raw, title) {
+  const value = String(raw || '').replace(/\s+/g, ' ').trim();
+  if (!value) return '';
+  const direct = artistFromText(value);
+  if (direct) return direct.replace(/\s*\|\s*Spotify$/i, '').trim();
+  const clean = value.replace(/\s*[|·•]\s*Spotify\s*$/i, '').trim();
+  const parts = clean.split(/\s*[·•|]\s*/).map(part => part.trim()).filter(Boolean);
+  if (parts.length >= 2 && title) {
+    const target = title.toLowerCase();
+    const first = parts[0].toLowerCase();
+    const second = parts[1].toLowerCase();
+    if (first === target || first.includes(target)) return parts[1];
+    if (second === target || second.includes(target)) return parts[0];
+  }
+  const by = value.match(/(?:listen to\s+)?(.+?)\s+by\s+(.+?)(?:\s+on\s+Spotify)?(?:\s*[|·•]|$)/i);
+  return by?.[2]?.trim() || '';
+}
+
 async function scrapeTrack(id, signal) {
   const { context, page } = await createPage(signal);
   try {
     await page.goto(`https://open.spotify.com/track/${id}`, { waitUntil: 'domcontentloaded', timeout: 45_000 });
-    await page.waitForTimeout(5000);
+    await page.waitForTimeout(6500);
+    await page.waitForSelector('a[href*="/artist/"], meta[property="og:title"], h1', { timeout: 12_000 }).catch(() => {});
     const data = await page.evaluate(() => {
       const meta = selector => document.querySelector(selector)?.getAttribute('content')?.trim() || '';
       const h1 = document.querySelector('h1')?.textContent?.trim() || '';
@@ -175,21 +210,71 @@ async function scrapeTrack(id, signal) {
       const description = meta('meta[property="og:description"]') || meta('meta[name="description"]');
       const ogImage = meta('meta[property="og:image"]');
       const artistLinks = [...document.querySelectorAll('a[href*="/artist/"]')]
-        .map(a => a.textContent.trim()).filter(Boolean);
+        .map(a => (a.textContent || a.getAttribute('aria-label') || a.getAttribute('title') || '').trim())
+        .filter(name => name && !/^(?:view artist|artist|more)$/i.test(name));
       const metaMusicians = [...document.querySelectorAll('meta[property="music:musician"]')]
         .map(m => m.content || '').filter(Boolean);
-      const durationMeta = meta('meta[property="music:duration"]');
-      const durationTime = [...document.querySelectorAll('time')].map(el => el.textContent.trim()).find(Boolean) || '';
+      const durationMeta = meta('meta[property="music:duration"]') || meta('meta[property="og:audio:duration"]');
+      const durationTime = [...document.querySelectorAll('time')]
+        .map(el => el.getAttribute('datetime') || el.textContent.trim()).filter(Boolean);
       const image = ogImage || [...document.querySelectorAll('img')].map(img => img.currentSrc || img.src).find(Boolean) || '';
-      return { h1, ogTitle, docTitle, description, artistLinks, metaMusicians, durationMeta, durationTime, image };
+
+      const readArtist = value => {
+        if (Array.isArray(value)) return value.map(item => typeof item === 'string' ? item : item?.name || '').filter(Boolean).join(', ');
+        if (value && typeof value === 'object') return value.name || '';
+        return typeof value === 'string' ? value : '';
+      };
+      let structuredTitle = '', structuredArtist = '', structuredDuration = 0;
+      const visit = (node, depth = 0) => {
+        if (!node || typeof node !== 'object' || depth > 24) return;
+        if (Array.isArray(node)) { for (const child of node) visit(child, depth + 1); return; }
+        const type = Array.isArray(node['@type']) ? node['@type'].join(' ') : String(node['@type'] || node.type || '');
+        const artists = node.artists || node.byArtist || node.artist || node.credits?.artists;
+        const name = typeof node.name === 'string' ? node.name.trim() : '';
+        if (!structuredTitle && name && (artists || /MusicRecording|Track|Song/i.test(type))) structuredTitle = name;
+        if (!structuredArtist && artists) structuredArtist = readArtist(artists);
+        if (!structuredDuration) {
+          const candidate = node.duration_ms ?? node.durationMs ?? node.duration ?? node.durationSeconds;
+          if (candidate !== undefined && candidate !== null) {
+            const raw = typeof candidate === 'object' ? candidate.value : candidate;
+            const parsed = typeof raw === 'number' && /duration_ms|durationMs/.test(Object.keys(node).join(' ')) ? Math.round(raw / 1000) : raw;
+            structuredDuration = parsed;
+          }
+        }
+        for (const [key, child] of Object.entries(node)) {
+          if (key === 'parent' || key === 'children') continue;
+          visit(child, depth + 1);
+        }
+      };
+      for (const script of document.querySelectorAll('script[type="application/ld+json"], script#__NEXT_DATA__, script[data-testid]')) {
+        const text = script.textContent || '';
+        if (!text.trim() || text.length > 8_000_000) continue;
+        try { visit(JSON.parse(text)); } catch { /* alcuni script non contengono JSON valido */ }
+      }
+      // Alcune pagine Spotify includono duration_ms nell'oggetto track incorporato negli script.
+      if (!structuredDuration) {
+        for (const script of document.querySelectorAll('script')) {
+          const text = script.textContent || '';
+          if (!text.includes('duration_ms')) continue;
+          const match = text.match(/"duration_ms"\s*:\s*(\d{4,7})/);
+          if (match) { structuredDuration = Number(match[1]); break; }
+        }
+      }
+      return { h1, ogTitle, docTitle, description, artistLinks, metaMusicians, durationMeta,
+        durationTime, image, structuredTitle, structuredArtist, structuredDuration };
     });
 
-    const rawTitle = data.h1 || data.ogTitle || data.docTitle;
+    const rawTitle = data.structuredTitle || data.h1 || data.ogTitle || data.docTitle;
     let title = cleanTrackTitle(rawTitle);
     if (!title && data.ogTitle) title = cleanTrackTitle(data.ogTitle);
     let author = [...new Set(data.artistLinks)].join(', ');
+    if (!author) author = String(data.structuredArtist || '').trim();
     if (!author) author = artistFromText(data.ogTitle) || artistFromText(data.description) || artistFromText(data.docTitle);
-    const duration = Number(data.durationMeta) || parseDuration(data.durationTime);
+    if (!author) author = artistFromDescription(data.description, title) || artistFromDescription(data.ogTitle, title);
+
+    // Usiamo soltanto la durata strutturata del brano o i meta tag musicali.
+    // Un generico <time> della pagina può appartenere a un altro elemento/tracklist.
+    const duration = parseDuration(data.structuredDuration) || parseDuration(data.durationMeta);
 
     if (!title || /^spotify$/i.test(title)) {
       throw new Error('Spotify non mostra il titolo del brano nella pagina pubblica. Il sito potrebbe aver richiesto l’accesso o limitato la richiesta dal server.');
@@ -203,13 +288,12 @@ async function scrapeTrack(id, signal) {
       thumb: data.image || '',
       duration,
       source: 'spotify-public-page',
-      warning: author ? '' : 'Spotify ha mostrato il titolo ma non il nome dell’artista nella pagina pubblica.'
+      warning: !author ? 'Spotify non ha esposto il nome dell’artista nella pagina pubblica.' : (!duration ? 'Spotify non ha esposto la durata: la ricerca audio automatica verrà bloccata per evitare versioni sbagliate.' : '')
     };
   } finally {
     await context.close().catch(() => {});
   }
 }
-
 function parseYouTubeDuration(text) {
   const parts = String(text || '').trim().split(':').map(Number);
   if (parts.length < 2 || parts.length > 3 || parts.some(n => !Number.isInteger(n) || n < 0)) return 0;
@@ -538,7 +622,7 @@ const server = http.createServer(async (req, res) => {
       console.log(`[result] playlist incomplete: ${result.tracks?.length || 0}/${result.totalTracks ?? 'unknown'}`);
       send(res, 422, { error: 'INCOMPLETE_PLAYLIST', message: result.message, partial: result });
     } else {
-      if (url.pathname === '/api/spotify/track') console.log(`[result] Spotify track: title=${Boolean(result.title)} artist=${Boolean(result.author)} image=${Boolean(result.thumb)}`);
+      if (url.pathname === '/api/spotify/track') console.log(`[result] Spotify track: title=${Boolean(result.title)} artist=${Boolean(result.author)} duration=${Number(result.duration || 0)}s image=${Boolean(result.thumb)}${result.warning ? ` warning=${result.warning}` : ''}`);
       if (url.pathname === '/api/youtube/search') console.log(`[result] YouTube search returned ${result.count || 0} candidates`);
       if (url.pathname.endsWith('/playlist')) console.log(`[result] playlist complete: ${result.tracks?.length || 0}`);
       send(res, 200, result);
