@@ -261,16 +261,16 @@ let toastT;
 function toast(msg, err, persist){
   const t = $('#toast'); t.textContent = msg; t.className = 'show' + (err ? ' err' : '');
   clearTimeout(toastT);
-  if(!persist) toastT = setTimeout(() => t.className = '', 3400);
+  if(!persist) toastT = setTimeout(() => t.className = '', 3600);
 }
 function setStatus(msg, cls){ const s = $('#status'); s.textContent = msg || ''; s.className = 'st ' + (cls || ''); }
 
 /* ============ Stato + salvataggio locale ============ */
-const KEY = 'secretmix_v8';
+const KEY = 'secretmix_v9';
 let S = load();
 function load(){
   try{
-    const d = JSON.parse(localStorage.getItem(KEY)) || JSON.parse(localStorage.getItem('secretmix_v7')) || JSON.parse(localStorage.getItem('secretmix_v6')) || JSON.parse(localStorage.getItem('secretmix_v5'));
+    const d = JSON.parse(localStorage.getItem(KEY)) || JSON.parse(localStorage.getItem('secretmix_v8')) || JSON.parse(localStorage.getItem('secretmix_v7')) || JSON.parse(localStorage.getItem('secretmix_v6'));
     if(d && Array.isArray(d.playlists)) return d;
   }catch(e){}
   return {playlists:[], activeId:null};
@@ -283,7 +283,7 @@ const pl = id => S.playlists.find(p => p.id === id);
 const active = () => pl(S.activeId) || S.playlists[0] || null;
 
 /* ============ Rete: Fetch Multi-Proxy & Multi-Specchio Resiliente ============ */
-async function fetchTextFast(url, minLen = 30){
+async function fetchTextFast(url, minLen = 20){
   const attempts = [
     async () => {
       const c = new AbortController(), to = setTimeout(() => c.abort(), 3500);
@@ -364,7 +364,7 @@ async function fetchTextFast(url, minLen = 30){
 }
 
 async function fetchJsonFast(url){
-  const txt = await fetchTextFast(url, 10);
+  const txt = await fetchTextFast(url, 5);
   if(!txt) return null;
   try{ return JSON.parse(txt); }catch(e){ return null; }
 }
@@ -381,7 +381,7 @@ function extractUrlFromText(raw){
 async function resolveShortSpotifyLink(raw){
   const u = extractUrlFromText(raw);
   if(!/spotify\.link|spoti\.fi|spotify\.app\.link|t\.co|bit\.ly|tinyurl\.com/i.test(u)) return u;
-  const html = await fetchTextFast(u, 20);
+  const html = await fetchTextFast(u, 15);
   if(html){
     const m = html.match(/https?:\/\/open\.spotify\.com\/(?:intl-[a-z]{2}(?:-[a-z]{2})?\/)?(?:embed\/)?(track|playlist|album)\/([A-Za-z0-9]{22})/i);
     if(m) return 'https://open.spotify.com/' + m[1].toLowerCase() + '/' + m[2];
@@ -472,8 +472,8 @@ async function fetchInfo(l){
   let title = '', author = '', thumb = '';
   const [oe, embedHtml, pageHtml] = await Promise.all([
     fetchJsonFast('https://open.spotify.com/oembed?url=' + encodeURIComponent(l.url)),
-    fetchTextFast('https://open.spotify.com/embed/track/' + l.id, 80),
-    fetchTextFast('https://open.spotify.com/track/' + l.id, 80)
+    fetchTextFast('https://open.spotify.com/embed/track/' + l.id, 60),
+    fetchTextFast('https://open.spotify.com/track/' + l.id, 60)
   ]);
 
   if(oe){
@@ -527,7 +527,7 @@ async function fetchInfo(l){
   return {title, author, thumb};
 }
 
-/* ============ Risoluzione Audio Full (Motore Multi-Istanza Piped / Invidious / YouTube / Music) ============ */
+/* ============ Risoluzione Audio Full (Esclude Clip/Snippet/Preview Brevi < 60s!) ============ */
 const PIPED_INSTANCES = [
   'https://pipedapi.kavin.rocks',
   'https://pipedapi.tokhmi.xyz',
@@ -548,9 +548,27 @@ const INVIDIOUS_INSTANCES = [
   'https://iv.ggtyler.dev'
 ];
 
-async function resolveYTId(query){
+function isValidFullSongCandidate(item, excludedIds){
+  const m = (item.url || '').match(/v=([\w-]{11})/) || (item.videoId ? [null, item.videoId] : null);
+  const vid = m && m[1] && /^[\w-]{11}$/.test(m[1]) ? m[1] : null;
+  if(!vid) return null;
+  if(excludedIds && excludedIds.has(vid)) return null;
+
+  // Scarta clip brevi / snippet / preview (es. 15s, 22s, 30s) quando la durata è nota
+  const dur = Number(item.duration || item.lengthSeconds || 0);
+  if(dur > 0 && dur < 55) return null;
+
+  const title = String(item.title || '').toLowerCase();
+  if(/\b(snippet|preview|teaser|short\s*clip|15\s*sec|20\s*sec|30\s*sec|ringtone)\b/i.test(title) && dur > 0 && dur < 60){
+    return null;
+  }
+  return vid;
+}
+
+async function resolveYTId(query, excludedIds){
   const rawQ = (query || '').trim();
   if(!rawQ) return null;
+  const excl = excludedIds || new Set();
 
   const cleanQ = rawQ
     .replace(/\(.*?\)|\[.*?\]/g, ' ')
@@ -558,32 +576,38 @@ async function resolveYTId(query){
     .replace(/\s+/g, ' ')
     .trim();
 
-  const queries = [...new Set([cleanQ + ' audio', rawQ, cleanQ].filter(q => q && q.length > 1))];
+  const queries = [...new Set([cleanQ + ' song', cleanQ + ' official audio', rawQ, cleanQ].filter(q => q && q.length > 1))];
   const tasks = [];
 
   for(const q of queries){
-    // 1. Ricerca diretta HTML YouTube (Desktop & Mobile)
+    // 1. Ricerca diretta HTML YouTube (Desktop & Mobile) - salta ID già falliti o brevi se segnalati
     tasks.push(async () => {
       const html = await fetchTextFast('https://www.youtube.com/results?search_query=' + encodeURIComponent(q), 200);
       if(!html) return null;
       const matches = [...html.matchAll(/"videoId":"([\w-]{11})"/g)].map(m => m[1]);
-      return matches.length ? matches[0] : null;
+      for(const id of matches){
+        if(!excl.has(id)) return id;
+      }
+      return null;
     });
     tasks.push(async () => {
       const html = await fetchTextFast('https://m.youtube.com/results?search_query=' + encodeURIComponent(q), 200);
       if(!html) return null;
-      const m = html.match(/"videoId":"([\w-]{11})"/) || html.match(/\/watch\?v=([\w-]{11})/);
-      return m ? m[1] : null;
+      const matches = [...html.matchAll(/(?:"videoId":"|\/watch\?v=)([\w-]{11})/g)].map(m => m[1]);
+      for(const id of matches){
+        if(!excl.has(id)) return id;
+      }
+      return null;
     });
 
-    // 2. Tutte le istanze Piped (music_songs + all)
+    // 2. Tutte le istanze Piped (filtra durata >= 55s per evitare clip da 15-30s)
     for(const host of PIPED_INSTANCES){
       tasks.push(async () => {
         const j = await fetchJsonFast(host + '/search?q=' + encodeURIComponent(q) + '&filter=music_songs');
         const items = j && Array.isArray(j.items) ? j.items : [];
         for(const x of items){
-          const m = (x.url || '').match(/v=([\w-]{11})/);
-          if(m) return m[1];
+          const vid = isValidFullSongCandidate(x, excl);
+          if(vid) return vid;
         }
         return null;
       });
@@ -591,8 +615,8 @@ async function resolveYTId(query){
         const j = await fetchJsonFast(host + '/search?q=' + encodeURIComponent(q) + '&filter=videos');
         const items = j && Array.isArray(j.items) ? j.items : [];
         for(const x of items){
-          const m = (x.url || '').match(/v=([\w-]{11})/);
-          if(m) return m[1];
+          const vid = isValidFullSongCandidate(x, excl);
+          if(vid) return vid;
         }
         return null;
       });
@@ -602,8 +626,12 @@ async function resolveYTId(query){
     for(const host of INVIDIOUS_INSTANCES){
       tasks.push(async () => {
         const j = await fetchJsonFast(host + '/api/v1/search?q=' + encodeURIComponent(q) + '&type=video');
-        const item = Array.isArray(j) && j.find(x => x.videoId && /^[\w-]{11}$/.test(x.videoId));
-        return item ? item.videoId : null;
+        if(!Array.isArray(j)) return null;
+        for(const x of j){
+          const vid = isValidFullSongCandidate(x, excl);
+          if(vid) return vid;
+        }
+        return null;
       });
     }
   }
@@ -633,11 +661,10 @@ function cleanSpotifyPlaylistName(raw, fallback){
   return n.slice(0, 120);
 }
 
-/* --- Estrazione completa playlist YouTube (supporto paginazione illimitata via continuation token + Piped + Invidious) --- */
+/* --- Estrazione completa playlist YouTube --- */
 async function fetchFullYouTubePlaylist(listId){
   const fallbackName = 'Playlist YouTube';
 
-  // Strategia A: Paginazione completa Invidious (restituisce tutte le pagine)
   const invidiousFull = async () => {
     for(const host of INVIDIOUS_INSTANCES){
       try{
@@ -668,7 +695,6 @@ async function fetchFullYouTubePlaylist(listId){
     return null;
   };
 
-  // Strategia B: Paginazione completa Piped (/playlists + /nextpage/playlists)
   const pipedFull = async () => {
     for(const host of PIPED_INSTANCES){
       try{
@@ -704,7 +730,6 @@ async function fetchFullYouTubePlaylist(listId){
     return null;
   };
 
-  // Strategia C: Scraping diretto pagina YouTube + RSS
   const ytHtmlAndFeed = async () => {
     const [txt, xml] = await Promise.all([
       fetchTextFast('https://www.youtube.com/playlist?list=' + listId + '&hl=en', 200),
@@ -759,7 +784,6 @@ async function fetchFullYouTubePlaylist(listId){
     return tracks.length ? {name: plName.slice(0, 120), tracks} : null;
   };
 
-  // Esegui le strategie in parallelo e prendi quella che restituisce più brani (per playlist lunghe!)
   const results = await Promise.all([invidiousFull(), pipedFull(), ytHtmlAndFeed()]);
   const valid = results.filter(r => r && r.tracks && r.tracks.length);
   if(!valid.length) return null;
@@ -767,15 +791,14 @@ async function fetchFullYouTubePlaylist(listId){
   return valid[0];
 }
 
-/* --- Estrazione completa playlist Spotify (supporto 100+ / 500+ / 1000+ brani senza limiti!) --- */
+/* --- Estrazione completa playlist Spotify (supporto playlist pubbliche, editoriali, utenti, 100+ / 500+ brani) --- */
 async function fetchFullSpotifyPlaylist(playlistId, cleanUrl){
   const fallbackName = 'Playlist Spotify';
 
-  // 1. Recupera in parallelo tutte le fonti iniziali possibili (oEmbed, Embed, Pagina Web, API Pubblica / Token anonimo Spotify)
   const [oe, embedHtml, pageHtml, anonToken] = await Promise.all([
     fetchJsonFast('https://open.spotify.com/oembed?url=' + encodeURIComponent(cleanUrl)),
-    fetchTextFast('https://open.spotify.com/embed/playlist/' + playlistId, 100),
-    fetchTextFast('https://open.spotify.com/playlist/' + playlistId, 100),
+    fetchTextFast('https://open.spotify.com/embed/playlist/' + playlistId, 60),
+    fetchTextFast('https://open.spotify.com/playlist/' + playlistId, 60),
     (async () => {
       const tJson = await fetchJsonFast('https://open.spotify.com/get_access_token?reason=transport&productType=web_player');
       return tJson && tJson.accessToken ? tJson.accessToken : null;
@@ -784,7 +807,7 @@ async function fetchFullSpotifyPlaylist(playlistId, cleanUrl){
 
   let detectedName = oe && oe.title ? cleanSpotifyPlaylistName(oe.title, fallbackName) : fallbackName;
 
-  // 2. Strategia A: API Ufficiale Spotify Web con token anonimo web_player (scarica a blocchi di 100 fino alla fine della playlist, qualsiasi lunghezza!)
+  // Strategia A: API Ufficiale Spotify Web con token anonimo web_player (paginazione completa)
   if(anonToken){
     try{
       let offset = 0, limit = 100, allTracks = [], seen = new Set(), apiPlName = '';
@@ -831,7 +854,7 @@ async function fetchFullSpotifyPlaylist(playlistId, cleanUrl){
     }catch(e){}
   }
 
-  // 3. Strategia B: Parsing profondo di Embed HTML + Pagina HTML (senza alcun limite di slice)
+  // Strategia B: Parsing profondo di Embed HTML + Pagina HTML
   function extractTracksFromHtml(html){
     const tracks = [];
     const seen = new Set();
@@ -842,11 +865,10 @@ async function fetchFullSpotifyPlaylist(playlistId, cleanUrl){
     const ogTitle = doc.querySelector('meta[property="og:title"]')?.content?.trim() || doc.querySelector('title')?.textContent?.trim() || '';
     if(ogTitle) foundName = cleanSpotifyPlaylistName(ogTitle, '');
 
-    // Cerca in tutti gli script JSON (incluso __NEXT_DATA__ e script hydration)
     const scripts = [...doc.querySelectorAll('script')];
     for(const sc of scripts){
       const content = sc.textContent || '';
-      if(content.length < 30) continue;
+      if(content.length < 20) continue;
       if(sc.id === '__NEXT_DATA__' || content.trim().startsWith('{')){
         try{
           const json = JSON.parse(content);
@@ -876,7 +898,6 @@ async function fetchFullSpotifyPlaylist(playlistId, cleanUrl){
       }
     }
 
-    // Estrazione regex su JSON serializzato (anche escaped con \")
     const unescapedHtml = html.replace(/\\"/g, '"');
     const jsonTrackMatches = [...unescapedHtml.matchAll(/"uri"\s*:\s*"spotify:track:([A-Za-z0-9]{22})"[\s\S]{0,800}?"(?:name|title)"\s*:\s*"((?:[^"\\]|\\.)*)"/g)];
     for(const m of jsonTrackMatches){
@@ -894,7 +915,6 @@ async function fetchFullSpotifyPlaylist(playlistId, cleanUrl){
       });
     }
 
-    // Estrazione link HTML <a href="/track/..."> o spotify:track:... (nessun limite al numero di brani!)
     const trackIds = [...new Set([
       ...[...unescapedHtml.matchAll(/spotify:track:([A-Za-z0-9]{22})/g)].map(x => x[1]),
       ...[...unescapedHtml.matchAll(/\/track\/([A-Za-z0-9]{22})/g)].map(x => x[1])
@@ -917,7 +937,6 @@ async function fetchFullSpotifyPlaylist(playlistId, cleanUrl){
   const rEmbed = extractTracksFromHtml(embedHtml);
   const rPage = extractTracksFromHtml(pageHtml);
 
-  // Unisci i risultati di embed e page senza duplicati per massimizzare il numero di brani trovati
   const merged = [];
   const mergedSeen = new Set();
   const primary = rEmbed.tracks.length >= rPage.tracks.length ? [rEmbed, rPage] : [rPage, rEmbed];
@@ -1122,7 +1141,7 @@ async function loadPlFromLink(){
   }
   const remoteData = await fetchRemotePlaylistData(l);
   if(!remoteData || !remoteData.tracks || !remoteData.tracks.length){
-    toast('Impossibile leggere i brani di questa playlist (verifica che sia pubblica e non privata).', true);
+    toast('Impossibile leggere i brani della playlist in questo momento. Riprova tra qualche secondo.', true);
     return;
   }
   const finalName = (remoteData.name || (l.platform === 'youtube' ? 'Playlist YouTube' : 'Playlist Spotify')).slice(0, 120);
@@ -1206,7 +1225,8 @@ async function addTrack(){
     url:l.url,
     title,
     author:info ? info.author : '',
-    thumb:info ? info.thumb : ''
+    thumb:info ? info.thumb : '',
+    badVids:[]
   });
   save(); $('#url').value = ''; $('#title').value = ''; touched = false; lastUrl = '';
   render();
@@ -1226,16 +1246,16 @@ async function editTrack(pid, tid){
     value2:t.author || '',
     ok:'Salva'
   });
-  if(v && v[0]){ t.title = v[0]; t.author = v[1]; t.ytFallback = null; save(); render(); toast('Brano aggiornato'); }
+  if(v && v[0]){ t.title = v[0]; t.author = v[1]; t.ytFallback = null; t.badVids = []; save(); render(); toast('Brano aggiornato'); }
 }
 function rmTrack(pid, tid){
   const p = pl(pid); if(!p) return;
   p.tracks = p.tracks.filter(x => x.id !== tid); save(); render(); toast('Brano rimosso');
 }
 
-/* ============ Player Unificato + Barra di Avanzamento Istantanea (Optimistic UI + Throttle) ============ */
+/* ============ Player Unificato + Barra di Avanzamento Istantanea ============ */
 let cur = {}, isPlaying = false, yt = null, ytReady = false, ytWant = null, ytPromise = null, videoPref = false, seekTimer = null;
-let isDraggingSeek = false, dragRatio = 0, seekLockUntil = 0, lastSeekCall = 0;
+let isDraggingSeek = false, dragRatio = 0, seekLockUntil = 0, lastSeekCall = 0, shortDurCheckTimer = null;
 const curTrack = () => { const p = pl(cur.pid); return p && p.tracks.find(x => x.id === cur.tid); };
 
 function setSeekVisualRatio(ratio){
@@ -1356,7 +1376,30 @@ function showEmbed(minimize){
   e.classList.toggle('min', !!minimize);
 }
 
-/* Pre-riscaldamento sincrono dell'istanza YT sul click utente (sblocca l'autoplay su mobile e web) */
+/* Se un brano Spotify ha caricato una clip/snippet breve (< 50s), cerca automaticamente un'altra corrispondenza completa */
+function checkClipAndRetry(playedVid){
+  clearTimeout(shortDurCheckTimer);
+  shortDurCheckTimer = setTimeout(async () => {
+    const t = curTrack();
+    if(!t || t.platform !== 'spotify' || !yt || !ytReady || !yt.getDuration) return;
+    const activeVid = (yt.getVideoData && yt.getVideoData().video_id) || playedVid;
+    const dur = yt.getDuration();
+    if(dur > 0 && dur < 50 && activeVid){
+      t.badVids = Array.from(new Set([...(t.badVids || []), activeVid]));
+      if(t.ytFallback === activeVid) t.ytFallback = null;
+      save();
+      const query = [t.title, t.author].filter(Boolean).join(' ') || ('spotify ' + t.vid);
+      const altId = await resolveYTId(query, new Set(t.badVids));
+      if(altId && cur.tid === t.id){
+        t.ytFallback = altId;
+        save();
+        playStream(altId);
+      }
+    }
+  }, 1800);
+}
+
+/* Pre-riscaldamento sincrono dell'istanza YT sul click utente */
 function ensureYTPlayerSync(initialVid){
   showEmbed(!videoPref);
   if(window.YT && window.YT.Player && !yt){
@@ -1370,6 +1413,7 @@ function ensureYTPlayerSync(initialVid){
             e.target.loadVideoById({videoId:ytWant, startSeconds:0});
             e.target.playVideo();
             startSeekLoop();
+            checkClipAndRetry(ytWant);
           }
         },
         onStateChange:e => {
@@ -1379,6 +1423,7 @@ function ensureYTPlayerSync(initialVid){
             renderPlayer();
             renderTracks();
             updateSeekUI();
+            if(e.data === 1) checkClipAndRetry(ytWant);
           }
         },
         onError:e => ytFail(e.data)
@@ -1395,16 +1440,18 @@ async function playStream(ytId){
     yt.loadVideoById({videoId:ytId, startSeconds:0});
     yt.playVideo();
     startSeekLoop();
+    checkClipAndRetry(ytId);
     return;
   }
   ensureYTPlayerSync(ytId);
 }
 
 function ytFail(code){
+  clearTimeout(shortDurCheckTimer);
   isPlaying = false; renderPlayer(); renderTracks();
   const t = curTrack();
-  // Se un brano Spotify ha fallito perché il primo video YouTube trovato non era embeddabile, invalida la cache e cerca un'alternativa
   if(t && t.platform === 'spotify' && t.ytFallback){
+    t.badVids = Array.from(new Set([...(t.badVids || []), t.ytFallback]));
     t.ytFallback = null;
     save();
   }
@@ -1421,6 +1468,7 @@ function ytFail(code){
 
 async function playTrack(pid, tid){
   const p = pl(pid), t = p && p.tracks.find(x => x.id === tid); if(!t) return;
+  clearTimeout(shortDurCheckTimer);
   if(yt && ytReady && yt.stopVideo) try{ yt.stopVideo(); }catch(e){}
   cur = {pid, tid};
   isPlaying = true;
@@ -1433,7 +1481,6 @@ async function playTrack(pid, tid){
   renderTracks();
   renderPlayer();
 
-  // Inizializza subito il player durante il gesto utente così iOS/Android/Chrome autorizzano l'audio dopo l'await
   if(t.platform === 'youtube'){
     ensureYTPlayerSync(t.vid);
     playStream(t.vid);
@@ -1442,33 +1489,36 @@ async function playTrack(pid, tid){
 
   ensureYTPlayerSync(t.ytFallback || '');
 
-  if(t.ytFallback){
-    playStream(t.ytFallback);
-    return;
-  }
-
   // Recupera sempre i metadati reali se mancano titolo reale o artista
   if(!t.title || /^Brano Spotify \(/i.test(t.title) || !t.author){
     const info = await fetchInfo({platform:'spotify', vid:t.vid, url:t.url});
     if(cur.tid !== tid) return;
     if(info){
+      const oldTitle = t.title;
       if(info.title && (!t.title || /^Brano Spotify \(/i.test(t.title))) t.title = cleanSpotifyTitle(info.title) || t.title;
       if(info.author && !t.author) t.author = info.author;
       if(info.thumb && !t.thumb) t.thumb = info.thumb;
+      if(t.title !== oldTitle) t.ytFallback = null;
       save();
       renderTracks();
       renderPlayer();
     }
   }
 
+  if(t.ytFallback){
+    playStream(t.ytFallback);
+    return;
+  }
+
+  const excl = new Set(t.badVids || []);
   let query = [t.title, t.author].filter(Boolean).join(' ');
   if(!query || /^Brano Spotify \(/i.test(query)){
     query = 'spotify ' + t.vid;
   }
-  let resolvedId = await resolveYTId(query);
+  let resolvedId = await resolveYTId(query, excl);
   if(cur.tid !== tid) return;
   if(!resolvedId && t.title && !/^Brano Spotify \(/i.test(t.title)){
-    resolvedId = await resolveYTId(t.title);
+    resolvedId = await resolveYTId(t.title, excl);
     if(cur.tid !== tid) return;
   }
   if(resolvedId){
@@ -1477,7 +1527,7 @@ async function playTrack(pid, tid){
     playStream(resolvedId);
   } else {
     isPlaying = false; renderPlayer(); renderTracks();
-    toast('Impossibile trovare lo stream audio per questo brano. Prova a modificare il titolo con ✎.', true);
+    toast('Impossibile trovare il brano completo. Prova a modificare il titolo con ✎.', true);
   }
 }
 
@@ -1512,6 +1562,7 @@ function toggle(){
 }
 function stopAll(){
   clearInterval(seekTimer);
+  clearTimeout(shortDurCheckTimer);
   isDraggingSeek = false;
   seekLockUntil = 0;
   if(yt && ytReady) try{ yt.stopVideo(); }catch(e){}
@@ -1542,7 +1593,7 @@ function exportPl(all){
   if(!all && !p) return;
   const list = all ? S.playlists : [p];
   const data = {
-    app:'Secret Mix', version:8,
+    app:'Secret Mix', version:9,
     playlists:list.map(plItem => ({
       name:plItem.name,
       cover:plItem.cover || '',
