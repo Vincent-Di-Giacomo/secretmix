@@ -1,47 +1,33 @@
-# Secret Mix – aggiornamento precisione audio v1.2.0
+# Secret Mix – integrazione Spotify ufficiale v1.3.0
 
-Questa versione è più conservativa nel trovare l'audio YouTube corrispondente a un brano Spotify.
+Questa versione sostituisce l'estrazione automatizzata delle pagine Spotify con le integrazioni supportate da Spotify.
 
-## Modifiche
+## Comportamento
 
-- La ricerca YouTube viene eseguita solo dal server Render tramite Chromium. Non usa più i proxy Piped/Invidious per scegliere l'audio Spotify.
-- Per la selezione automatica sono richiesti titolo, artista e durata Spotify.
-- La durata del candidato YouTube deve differire da quella Spotify al massimo di pochi secondi (3–6 secondi, in base alla durata del brano).
-- Le versioni esplicitamente marcate come remix, live, acoustic, instrumental, karaoke, cover, radio edit, extended, demo, sped-up, slowed, nightcore, 8D, mono, stereo o re-recorded non vengono confuse con la versione Spotify quando i marcatori non corrispondono.
-- Dopo l'avvio, il player controlla anche la durata reale del video YouTube. Se non corrisponde, interrompe il video, lo scarta e cerca un'altra corrispondenza stretta.
-- I vecchi abbinamenti YouTube salvati vengono invalidati al primo caricamento della nuova versione.
-- Per evitare un abbinamento approssimativo, se Spotify non espone artista o durata l'app non avvia automaticamente un video.
+- **Brano Spotify singolo:** usa l'endpoint ufficiale Spotify oEmbed per ottenere titolo e immagine quando disponibili. Il brano viene riprodotto tramite l'Embed ufficiale Spotify; artista, durata e controlli di riproduzione sono mostrati/gestiti da Spotify.
+- **Playlist Spotify:** Secret Mix salva il collegamento e incorpora il player ufficiale della playlist. Spotify gestisce elenco, ordine dei brani, disponibilità e riproduzione. L'app non finge di aver importato le singole tracce nel proprio elenco locale.
+- **YouTube:** il percorso esistente di importazione e riproduzione YouTube resta invariato.
 
-## Aggiornamento GitHub
+## Limiti
 
-1. Sostituisci `index.html` nella root della repository con il nuovo file incluso nell'archivio completo.
-2. Sostituisci il contenuto della cartella `secretmix-spotify-extractor` con tutti i file della cartella omonima inclusa nell'archivio.
-3. Mantieni `index.html` nella root e il backend nella sottocartella `secretmix-spotify-extractor`.
-4. Fai commit sul branch collegato a Render.
+L'oEmbed ufficiale restituisce informazioni di presentazione (come titolo, immagine e codice embed), non una lista completa di brani con artisti e durate. L'incorporamento della playlist mostra la raccolta dentro il player Spotify, ma non trasferisce ogni elemento nell'elenco interno di Secret Mix.
 
-## Aggiornamento Render
+La riproduzione è effettuata da Spotify. Le condizioni del piano Spotify dell'ascoltatore si applicano: non è possibile garantire l'assenza di annunci, né rimuovere limitazioni dell'account gratuito.
 
-Non creare un nuovo servizio. Mantieni:
+Non vengono eseguiti scraping automatizzati delle pagine Spotify, estrazione di flussi audio o download di brani Spotify.
 
-- Root Directory: `secretmix-spotify-extractor`
+## Render
+
 - Runtime: Docker
-- Dockerfile: `Dockerfile` (relativo alla Root Directory)
-- Piano: Free ($0)
-- Variabile `SECRET_MIX_API_KEY`: conserva lo stesso valore già presente su Render.
+- Root Directory: `secretmix-spotify-extractor`
+- Dockerfile Path: `Dockerfile`
+- Piano: Free (se si desidera restare a costo zero; il servizio può sospendersi per inattività)
+- Environment Variable: `SECRET_MIX_API_KEY` (conserva il valore già configurato)
 
-Dopo il commit, attendi il deploy automatico oppure usa `Manual Deploy` → `Deploy latest commit`.
-Verifica poi `https://TUO-SERVIZIO.onrender.com/health`: deve indicare la versione `1.2.0` e `ready: true`.
+Dopo il commit su GitHub, Render deve eseguire un nuovo deploy. La route `/health` deve restituire `version: "1.3.0"` e `mode: "official-oembed-only"`.
 
-## Aggiornamento browser
+## Endpoint
 
-Apri la web app e forza l'aggiornamento con `Ctrl+F5`. La nuova versione usa una nuova chiave locale e invalida i vecchi ID YouTube memorizzati per i brani Spotify.
-
-## Comportamento intenzionalmente prudente
-
-Se non trova un risultato con titolo/artista sufficientemente coerenti e durata quasi identica, Secret Mix non riproduce un risultato simile. Mostra un avviso invece di farti ascoltare una versione sbagliata.
-
-## Limiti da conoscere
-
-La riproduzione continua a usare YouTube, non il file audio Spotify. La corrispondenza più severa riduce gli errori evidenti (ad esempio un video più corto di 30 secondi), ma non può garantire che due registrazioni con titolo, artista e durata uguali siano lo stesso master audio. Per una verifica assoluta servirebbe un confronto tramite impronta audio o riproduzione autorizzata della registrazione Spotify; questa soluzione senza Premium non può garantire tale identità.
-
-Il server Render Free può andare in sospensione per inattività e dispone di risorse limitate. Non viene richiesto alcun piano a pagamento.
+- `GET /health` – stato del bridge
+- `GET /api/status` – verifica la chiave API
+- `GET /api/spotify/oembed?url=<URL_TRACK>` – metadati oEmbed ufficiali di un brano Spotify

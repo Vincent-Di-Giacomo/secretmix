@@ -126,6 +126,12 @@ a.ib{text-decoration:none}
 .embed{position:fixed;right:16px;bottom:calc(var(--ph) + 12px + env(safe-area-inset-bottom,0));width:340px;background:var(--p);border:1px solid #2e2e42;border-radius:12px;overflow:hidden;box-shadow:0 12px 36px #000c;z-index:15;transition:transform .25s}
 .embed.hide{display:none}.embed.min{transform:translateY(calc(100% + 160px))}
 #ytBox{aspect-ratio:16/9;background:#000}#ytBox iframe{width:100%;height:100%;border:0}
+#spotifyPlayerBox{width:100%;height:152px;background:#121212}
+#spotifyPlayerBox iframe{display:block;width:100%;height:152px;border:0;border-radius:12px}
+.spotify-playlist-wrap{margin:14px 0 24px;background:#121212;border:1px solid #2e2e42;border-radius:12px;padding:12px;overflow:hidden}
+.spotify-playlist-wrap iframe{display:block;width:100%;height:352px;min-width:280px;border:0;border-radius:10px}
+.spotify-playlist-note{color:var(--m);font-size:13px;margin:0 0 10px}
+.player.spotify-mode .seek-row,.player.spotify-mode .ctl{display:none}
 
 /* ===== Modale e toast ===== */
 #modal{position:fixed;inset:0;background:#000c;backdrop-filter:blur(4px);display:none;place-items:center;z-index:50;padding:16px}#modal.show{display:grid}
@@ -227,7 +233,7 @@ a.ib{text-decoration:none}
   </div>
 </footer>
 
-<div class="embed hide min" id="embed"><div id="ytBox"><div id="ytPlayer"></div></div></div>
+<div class="embed hide min" id="embed"><div id="ytBox"><div id="ytPlayer"></div><div id="spotifyPlayerBox" hidden></div></div></div>
 <div id="modal"></div><div id="toast"></div><div class="scrim" id="scrim"></div>
 <input type="file" id="file" accept=".json,application/json" hidden>
 <input type="file" id="covFile" accept="image/*" hidden>
@@ -248,6 +254,8 @@ const ICON = {
   mini:'<svg viewBox="0 0 24 24" width="16" height="16"><path d="M8 5v14l11-7z"/></svg>'
 };
 const PNAME = {youtube:'YouTube', spotify:'Spotify'};
+const spotifyTrackEmbedUrl = id => 'https://open.spotify.com/embed/track/' + encodeURIComponent(id) + '?utm_source=generator&theme=0';
+const spotifyPlaylistEmbedUrl = id => 'https://open.spotify.com/embed/playlist/' + encodeURIComponent(id) + '?utm_source=generator&theme=0';
 
 const thumbOf = t => t.platform === 'youtube' ? 'https://i.ytimg.com/vi/' + t.vid + '/mqdefault.jpg' : (t.thumb || '');
 const thumbImg = t => { const u = thumbOf(t); return u ? `<img src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''; };
@@ -267,12 +275,12 @@ function toast(msg, err, persist){
 function setStatus(msg, cls){ const s = $('#status'); s.textContent = msg || ''; s.className = 'st ' + (cls || ''); }
 
 /* ============ Stato + salvataggio locale ============ */
-const KEY = 'secretmix_v12';
+const KEY = 'secretmix_v13';
 let spotifyCacheNeedsSave = false;
 let S = load();
 function load(){
   try{
-    const keys = [KEY, 'secretmix_v11', 'secretmix_v10', 'secretmix_v9', 'secretmix_v8', 'secretmix_v7', 'secretmix_v6'];
+    const keys = [KEY, 'secretmix_v12', 'secretmix_v11', 'secretmix_v10', 'secretmix_v9', 'secretmix_v8', 'secretmix_v7', 'secretmix_v6'];
     let d = null;
     for(const key of keys){
       const raw = localStorage.getItem(key);
@@ -323,19 +331,22 @@ async function spotifyExtractorRequest(path, payload){
   if(payload !== undefined) headers['Content-Type'] = 'application/json';
   if(cfg.apiKey) headers['X-SecretMix-Key'] = cfg.apiKey;
   let response;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 45000);
   try{
     response = await fetch(cfg.baseUrl + path, {
       method: payload === undefined ? 'GET' : 'POST',
       headers,
       body: payload === undefined ? undefined : JSON.stringify(payload),
-      cache:'no-store'
+      cache:'no-store',
+      signal:controller.signal
     });
   }catch(err){
     spotifyExtractorOfflineUntil = Date.now() + 15000;
-    const e = new Error('Non riesco a raggiungere il server Spotify (' + cfg.baseUrl + '). Avvia la cartella secretmix-spotify-extractor e riprova.');
+    const e = new Error(err && err.name === 'AbortError' ? 'Il server Spotify sta impiegando troppo tempo a rispondere. Riprova tra poco.' : ('Non riesco a raggiungere il server Spotify (' + cfg.baseUrl + '). Controlla il servizio Render e riprova.'));
     e.cause = err;
     throw e;
-  }
+  }finally{ clearTimeout(timeout); }
   const data = await response.json().catch(() => ({}));
   spotifyExtractorOfflineUntil = 0;
   if(!response.ok){
@@ -351,7 +362,7 @@ async function configureSpotifyExtractor(){
   const old = getSpotifyExtractorConfig();
   const values = await ask({
     title:'Server Spotify (senza Premium)',
-    text:'Secret Mix usa un server Chromium per leggere i dati pubblici di Spotify e cercare i brani su YouTube. Per Render inserisci l’URL HTTPS del servizio e la chiave API configurata nelle Environment Variables.',
+    text:'Secret Mix usa il servizio Render per recuperare i metadati pubblici supportati da Spotify oEmbed. I brani e le playlist Spotify vengono riprodotti nel player ufficiale Spotify; non vengono estratti file audio né letti elenchi privati.',
     input:true,
     label1:'Indirizzo del server',
     placeholder1:'http://127.0.0.1:8787',
@@ -589,50 +600,22 @@ async function fetchInfo(l){
     return {title:'', author:'', thumb:trackId ? 'https://i.ytimg.com/vi/' + trackId + '/mqdefault.jpg' : ''};
   }
 
-  // Il backend può conoscere il titolo ma non aver trovato l'artista: in quel caso
-  // non interrompiamo il recupero e completiamo i dati con i metadati pubblici.
-  let serverInfo = {title:'', author:'', thumb:'', duration:0};
+  // Per Spotify usiamo soltanto l'endpoint ufficiale oEmbed.
+  // oEmbed fornisce titolo/immagine e il player ufficiale, ma non garantisce artista o durata.
+  // Non facciamo scraping delle pagine Spotify né estraiamo l'audio.
   try{
-    const result = await spotifyExtractorRequest('/api/spotify/track', {url:trackUrl});
-    if(result){
-      serverInfo = {
-        title:cleanSpotifyTitle(result.title || ''),
-        author:String(result.author || '').trim(),
-        thumb:String(result.thumb || ''),
-        duration:Number(result.duration || 0)
-      };
-      if(serverInfo.author && serverInfo.title && serverInfo.thumb && serverInfo.duration > 0) return serverInfo;
-    }
+    const result = await spotifyExtractorRequest('/api/spotify/oembed?url=' + encodeURIComponent(trackUrl));
+    return {
+      title:String(result.title || '').trim(),
+      author:'',
+      thumb:String(result.thumb || ''),
+      duration:0,
+      embedUrl:String(result.embedUrl || spotifyTrackEmbedUrl(trackId))
+    };
   }catch(err){
-    console.warn('Secret Mix: recupero metadati Spotify dal server non riuscito:', err && err.message ? err.message : err);
+    console.warn('Secret Mix: Spotify oEmbed non disponibile:', err && err.message ? err.message : err);
+    return {title:'', author:'', thumb:'', duration:0, embedUrl:spotifyTrackEmbedUrl(trackId)};
   }
-
-  let title = serverInfo.title || '', author = serverInfo.author || '', thumb = serverInfo.thumb || '';
-  const [oe, embedHtml, pageHtml] = await Promise.all([
-    fetchJsonFast('https://open.spotify.com/oembed?url=' + encodeURIComponent(trackUrl)),
-    fetchTextFast('https://open.spotify.com/embed/track/' + trackId, 60),
-    fetchTextFast('https://open.spotify.com/track/' + trackId, 60)
-  ]);
-  if(oe){
-    if(!title && oe.title) title = cleanSpotifyTitle(oe.title);
-    if(!author && oe.title) author = inferSpotifyArtist(oe.title);
-    if(!thumb && oe.thumbnail_url) thumb = oe.thumbnail_url;
-  }
-  for(const pageHtmlText of [embedHtml, pageHtml]){
-    if(!pageHtmlText) continue;
-    const doc = new DOMParser().parseFromString(pageHtmlText, 'text/html');
-    const rawOgTitle = doc.querySelector('meta[property="og:title"]')?.content?.trim() || doc.querySelector('title')?.textContent?.trim() || '';
-    const description = doc.querySelector('meta[property="og:description"]')?.content?.trim() || doc.querySelector('meta[name="description"]')?.content?.trim() || '';
-    if(!title) title = cleanSpotifyTitle(rawOgTitle);
-    if(!author) author = inferSpotifyArtist(rawOgTitle) || inferSpotifyArtist(description);
-    if(!thumb) thumb = doc.querySelector('meta[property="og:image"]')?.content?.trim() || '';
-    if(!author){
-      const artists = [...doc.querySelectorAll('a[href*="/artist/"]')].map(a => a.textContent.trim()).filter(Boolean);
-      if(artists.length) author = [...new Set(artists)].join(', ');
-    }
-    if(title && author && thumb) break;
-  }
-  return {title, author, thumb, duration:serverInfo.duration || 0};
 }
 
 /* ============ Risoluzione Audio Full (Esclude Clip/Snippet/Preview Brevi < 60s!) ============ */
@@ -912,49 +895,16 @@ async function fetchFullYouTubePlaylist(listId){
   return valid[0];
 }
 
-/* --- Importazione playlist Spotify tramite Chromium pubblico (no Premium) --- */
-function normaliseSpotifyExtractorResult(result){
-  const rawTracks = Array.isArray(result && result.tracks) ? result.tracks : [];
-  const tracks = rawTracks.filter(tr => tr && /^[A-Za-z0-9]{22}$/.test(String(tr.id || ''))).map(tr => ({
-    id:uid(), platform:'spotify', vid:tr.id,
-    url:'https://open.spotify.com/track/' + tr.id,
-    title:cleanSpotifyTitle(tr.title) || 'Brano Spotify (' + tr.id.slice(0, 6) + ')',
-    author:String(tr.author || ''),
-    thumb:String(tr.thumb || (result && result.cover) || ''),
-    duration:parseDurationSeconds(tr.duration || 0),
-    badVids:[]
-  }));
-  return {
-    name:cleanSpotifyPlaylistName(result && result.name, 'Playlist Spotify'),
-    cover:String((result && result.cover) || ''),
-    tracks,
-    totalTracks:Number.isInteger(result && result.totalTracks) ? result.totalTracks : null,
-    complete:!!(result && result.complete === true && tracks.length === rawTracks.length),
-    source:(result && result.source) || 'spotify-public-web-player'
-  };
-}
-
+/* --- Playlist Spotify: player ufficiale incorporato (senza scraping) --- */
 async function fetchFullSpotifyPlaylist(playlistId, cleanUrl){
-  let result;
-  try{
-    result = await spotifyExtractorRequest('/api/spotify/playlist', {url:cleanUrl || ('https://open.spotify.com/playlist/' + playlistId)});
-  }catch(err){
-    // Il server restituisce 422 con il risultato parziale; lo convertiamo per chiedere conferma esplicita.
-    if(err && err.payload && err.payload.partial){
-      const partial = normaliseSpotifyExtractorResult(err.payload.partial);
-      err.partial = partial;
-      if(err.payload.message) err.message = err.payload.message;
-    }
-    throw err;
-  }
-  const data = normaliseSpotifyExtractorResult(result);
-  if(!data.tracks.length) throw new Error('Il server Spotify non ha trovato brani importabili in questa playlist.');
-  if(!data.complete){
-    const error = new Error(result.message || `Importazione non verificata: ${data.tracks.length} brani letti.`);
-    error.partial = data;
-    throw error;
-  }
-  return data;
+  return {
+    name:'Playlist Spotify',
+    cover:'',
+    tracks:[],
+    spotifyEmbedUrl:spotifyPlaylistEmbedUrl(playlistId),
+    sourceUrl:cleanUrl || ('https://open.spotify.com/playlist/' + playlistId),
+    source:'spotify-official-embed'
+  };
 }
 
 async function fetchRemotePlaylistData(l){
@@ -1002,10 +952,12 @@ function ask({title, text, label1, placeholder1, value, label2, placeholder2, va
 /* ============ Render ============ */
 function render(){
   const hasPl = S.playlists.length > 0;
-  document.body.classList.toggle('no-pl', !hasPl);
+  const selectedPlaylist = active();
+  const externalSpotifyPlaylist = !!(selectedPlaylist && selectedPlaylist.spotifyEmbedUrl);
+  document.body.classList.toggle('no-pl', !hasPl || externalSpotifyPlaylist);
   $('#welcomeView').hidden = hasPl;
   $('#plView').hidden = !hasPl;
-  $('#playerBar').hidden = !hasPl;
+  $('#playerBar').hidden = !hasPl || externalSpotifyPlaylist;
   $('#btnExpAll').hidden = !hasPl;
 
   renderSide();
@@ -1027,7 +979,7 @@ function renderSide(){
   $('#pls').innerHTML = S.playlists.map(p => `
     <div class="pl ${p.id === S.activeId ? 'on' : ''}" data-a="sel" data-id="${p.id}">
       <span class="ico">♪${plCoverImg(p)}</span>
-      <span class="nm">${esc(p.name)}<small>${p.tracks.length} ${p.tracks.length === 1 ? 'brano' : 'brani'}</small></span>
+      <span class="nm">${esc(p.name)}<small>${p.spotifyEmbedUrl ? 'Player Spotify' : `${p.tracks.length} ${p.tracks.length === 1 ? 'brano' : 'brani'}`}</small></span>
       <div class="act-grp">
         <button class="ib" type="button" data-a="cov" data-id="${p.id}" title="Cambia copertina" aria-label="Cambia copertina">🖼</button>
         <button class="ib" type="button" data-a="ren" data-id="${p.id}" title="Rinomina" aria-label="Rinomina">✎</button>
@@ -1046,12 +998,12 @@ function renderHero(){
       <div class="cover-ov">Cambia<br>immagine</div>
     </div>
     <div>
-      <p>Playlist</p>
+      <p>${p.spotifyEmbedUrl ? 'Playlist Spotify' : 'Playlist'}</p>
       <h1>${esc(p.name)}</h1>
-      <p>${p.tracks.length} ${p.tracks.length === 1 ? 'brano' : 'brani'}</p>
+      <p>${p.spotifyEmbedUrl ? 'Elenco e riproduzione gestiti dal player Spotify' : `${p.tracks.length} ${p.tracks.length === 1 ? 'brano' : 'brani'}`}</p>
     </div>`;
   $('#acts').innerHTML = `
-    <button class="btn prim" type="button" data-a="playall">▶ Riproduci</button>
+    ${p.spotifyEmbedUrl ? `<a class="btn prim" href="${esc(p.sourceUrl || '')}" target="_blank" rel="noopener">Apri su Spotify</a>` : '<button class="btn prim" type="button" data-a="playall">▶ Riproduci</button>'}
     <button class="btn" type="button" data-a="cov" data-id="${p.id}">Copertina</button>
     <button class="btn" type="button" data-a="ren">Rinomina</button>
     <button class="btn" type="button" data-a="exp">Esporta</button>
@@ -1061,15 +1013,19 @@ function renderHero(){
 function renderTracks(){
   const p = active();
   if(!p) return;
+  if(p.spotifyEmbedUrl){
+    $('#tracks').innerHTML = `<div class="spotify-playlist-wrap"><p class="spotify-playlist-note">Questa è la playlist originale incorporata da Spotify. Spotify gestisce elenco, ordine dei brani, disponibilità e riproduzione.</p><iframe title="Playlist Spotify" src="${esc(p.spotifyEmbedUrl)}" width="100%" height="352" frameborder="0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy" allowfullscreen></iframe><p class="spotify-playlist-note" style="margin-top:10px"><a href="${esc(p.sourceUrl || '')}" target="_blank" rel="noopener">Apri la playlist su Spotify</a></p></div>`;
+    return;
+  }
   if(!p.tracks.length){
-    $('#tracks').innerHTML = '<div class="empty">Questa playlist è vuota.<br>Incolla il link di un singolo brano qui sopra per aggiungerlo.</div>';
+    $('#tracks').innerHTML = '<div class="empty">Questa playlist è vuota.<br>Incolla il link di un brano YouTube o Spotify qui sopra per aggiungerlo.</div>';
     return;
   }
   $('#tracks').innerHTML = p.tracks.map((t, i) => `
     <div class="tr ${cur.tid === t.id ? 'on' : ''}" data-a="play" data-id="${p.id}" data-t="${t.id}">
       <span class="n"><span class="nu">${cur.tid === t.id && isPlaying ? '♪' : i + 1}</span><span class="pi">${ICON.mini}</span></span>
       <span class="th">♪${thumbImg(t)}</span>
-      <div class="inf"><div class="tt">${esc(t.title)}</div><div class="su">${esc(t.author || '')}</div></div>
+      <div class="inf"><div class="tt">${esc(t.title)}</div><div class="su">${esc(t.author || (t.platform === 'spotify' ? 'Dettagli e riproduzione nel player Spotify' : ''))}</div></div>
       <span class="badge ${t.platform}">${PNAME[t.platform]}</span>
       <button class="ib" type="button" data-a="edit" data-id="${p.id}" data-t="${t.id}" title="Modifica" aria-label="Modifica">✎</button>
       <button class="ib del-ico" type="button" data-a="rm" data-id="${p.id}" data-t="${t.id}" title="Rimuovi" aria-label="Rimuovi">✕</button>
@@ -1152,17 +1108,17 @@ async function importPlaylistFromUrl(rawUrlInput){
       }
     }
 
-    if(!remoteData || !remoteData.tracks || !remoteData.tracks.length){
-      toast('Nessun brano trovato. Verifica che il link sia pubblico e riprova.', true);
+    if(!remoteData || ((!remoteData.tracks || !remoteData.tracks.length) && !remoteData.spotifyEmbedUrl)){
+      toast('Nessun contenuto trovato. Verifica il link e riprova.', true);
       return;
     }
     const finalName = (remoteData.name || (l.platform === 'youtube' ? 'Playlist YouTube' : 'Playlist Spotify')).slice(0, 120);
-    const p = {id:uid(), name:finalName, cover:remoteData.cover || '', tracks:remoteData.tracks};
+    const p = {id:uid(), name:finalName, cover:remoteData.cover || '', tracks:remoteData.tracks || [], spotifyEmbedUrl:remoteData.spotifyEmbedUrl || '', sourceUrl:remoteData.sourceUrl || ''};
     S.playlists.push(p);
     S.activeId = p.id;
     save(); render(); closeDrawer(); ensureMeta();
-    const suffix = l.platform === 'spotify' && remoteData.complete !== true ? ' (importazione parziale)' : '';
-    toast(`Playlist «${finalName}» caricata (${remoteData.tracks.length} brani)${suffix}`);
+    if(remoteData.spotifyEmbedUrl) toast(`Player ufficiale Spotify collegato: «${finalName}». Elenco e riproduzione sono gestiti da Spotify.`);
+    else toast(`Playlist «${finalName}» caricata (${remoteData.tracks.length} brani)`);
   }catch(err){
     const message = err && err.message ? err.message : 'Errore durante l’importazione';
     toast(message, true, true);
@@ -1172,7 +1128,7 @@ async function importPlaylistFromUrl(rawUrlInput){
 async function loadPlFromLink(){
   const rawUrlInput = await ask({
     title:'Carica playlist',
-    text:'Incolla il link di una playlist YouTube o Spotify. Per Spotify sono supportate le playlist pubbliche: avvia prima il servizio secretmix-spotify-extractor. Non serve Spotify Premium né un Client ID.',
+    text:'Incolla il link di una playlist YouTube o Spotify. Le playlist YouTube vengono importate nell’elenco Secret Mix. Per Spotify viene incorporato il player ufficiale: Spotify gestisce elenco, ordine dei brani e riproduzione.',
     input:true,
     label1:'Link playlist',
     placeholder1:'https://www.youtube.com/playlist?list=... oppure https://open.spotify.com/playlist/...',
@@ -1217,12 +1173,12 @@ $('#url').addEventListener('input', async () => {
   }
   const l = parseTrackLink(resolved);
   if(!l){ setStatus('Link non riconosciuto: incolla il link di un singolo brano YouTube o Spotify.', 'err'); return; }
-  setStatus('Recupero titolo e autore…');
+  setStatus(l.platform === 'spotify' ? 'Recupero anteprima Spotify…' : 'Recupero titolo e autore…');
   const info = await fetchInfo(l);
   if(lastUrl !== v) return;
   if(info && info.title){
     if(!touched) $('#title').value = info.title;
-    const authTxt = info.author ? ` • Autore: ${info.author}` : '';
+    const authTxt = info.author ? ` • Autore: ${info.author}` : (l.platform === 'spotify' ? ' • dettagli nel player Spotify' : '');
     setStatus(`Trovato: "${info.title}"${authTxt} ✓`, 'ok');
   } else {
     setStatus('Pronto per l\'aggiunta: puoi anche scrivere un titolo a mano.', 'ok');
@@ -1234,6 +1190,7 @@ $('#title').addEventListener('input', () => touched = $('#title').value.trim().l
 async function addTrack(){
   const p = active();
   if(!p){ toast('Crea prima una playlist', true); return; }
+  if(p.spotifyEmbedUrl){ toast('Questa è una playlist Spotify incorporata. Crea una nuova playlist Secret Mix per aggiungere altri brani.'); return; }
   const raw = $('#url').value;
   setStatus('Aggiunta brano in corso…');
   const resolved = await resolveShortSpotifyLink(raw);
@@ -1247,10 +1204,7 @@ async function addTrack(){
   let title = $('#title').value.trim();
   const info = await fetchInfo(l);
   if(!title && info && info.title) title = info.title;
-  if(!title && l.platform === 'spotify'){
-    setStatus('Non riesco a leggere titolo e artista da Spotify. Verifica il server Spotify e riprova.', 'err');
-    return;
-  }
+  if(!title && l.platform === 'spotify') title = 'Brano Spotify (' + l.id.slice(0, 6) + ')';
   if(!title) title = defaultTitle(l);
 
   p.tracks.push({
@@ -1262,6 +1216,7 @@ async function addTrack(){
     author:info ? info.author : '',
     thumb:info ? info.thumb : '',
     duration:info && info.duration ? Number(info.duration) : 0,
+    spotifyEmbedUrl:l.platform === 'spotify' ? ((info && info.embedUrl) || spotifyTrackEmbedUrl(l.id)) : '',
     badVids:[]
   });
   save(); $('#url').value = ''; $('#title').value = ''; touched = false; lastUrl = '';
@@ -1412,6 +1367,27 @@ function showEmbed(minimize){
   e.classList.toggle('min', !!minimize);
 }
 
+function showSpotifyTrackEmbed(track){
+  if(yt && ytReady && yt.stopVideo) try{ yt.stopVideo(); }catch(_){}
+  const playerBox = $('#spotifyPlayerBox');
+  $('#ytPlayer').hidden = true;
+  playerBox.hidden = false;
+  const id = String(track.vid || '').trim();
+  const src = track.spotifyEmbedUrl || spotifyTrackEmbedUrl(id);
+  playerBox.innerHTML = `<iframe class="spotify-track-frame" title="Player Spotify" src="${esc(src)}" width="100%" height="152" frameborder="0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="eager" allowfullscreen></iframe>`;
+  $('#embed').classList.remove('hide','min');
+  $('#embed').classList.add('spotify-mode');
+  isPlaying = false;
+  renderPlayer();
+}
+
+function useYouTubeEmbed(){
+  const playerBox = $('#spotifyPlayerBox');
+  if(playerBox){ playerBox.innerHTML = ''; playerBox.hidden = true; }
+  if($('#ytPlayer')) $('#ytPlayer').hidden = false;
+  $('#embed').classList.remove('spotify-mode');
+}
+
 /* Verifica la durata reale del video YouTube contro quella ufficiale Spotify. */
 function checkClipAndRetry(playedVid){
   clearTimeout(shortDurCheckTimer);
@@ -1446,6 +1422,7 @@ function checkClipAndRetry(playedVid){
 
 /* Pre-riscaldamento sincrono dell'istanza YT sul click utente */
 function ensureYTPlayerSync(initialVid){
+  useYouTubeEmbed();
   showEmbed(!videoPref);
   if(window.YT && window.YT.Player && !yt){
     yt = new YT.Player('ytPlayer', {
@@ -1478,6 +1455,7 @@ function ensureYTPlayerSync(initialVid){
 }
 
 async function playStream(ytId){
+  useYouTubeEmbed();
   ytWant = ytId;
   showEmbed(!videoPref);
   if(!await loadYT()){ toast('Impossibile caricare il motore audio.', true); return; }
@@ -1526,6 +1504,11 @@ async function playTrack(pid, tid){
   $('#tDur').textContent = '0:00';
   renderTracks();
   renderPlayer();
+
+  if(t.platform === 'spotify'){
+    showSpotifyTrackEmbed(t);
+    return;
+  }
 
   if(t.platform === 'youtube'){
     ensureYTPlayerSync(t.vid);
@@ -1601,6 +1584,8 @@ function prev(){
   if(i > 0) playTrack(p.id, p.tracks[i - 1].id);
 }
 function toggle(){
+  const currentTrack = curTrack();
+  if(currentTrack && currentTrack.platform === 'spotify'){ toast('Usa il pulsante Play nel player Spotify incorporato.'); return; }
   if(!cur.tid){
     const p = active();
     if(p && p.tracks.length) playTrack(p.id, p.tracks[0].id);
@@ -1617,6 +1602,7 @@ function stopAll(){
   isDraggingSeek = false;
   seekLockUntil = 0;
   if(yt && ytReady) try{ yt.stopVideo(); }catch(e){}
+  useYouTubeEmbed();
   $('#embed').classList.add('hide'); cur = {}; isPlaying = false;
   $('#seekFill').style.width = '0%';
   $('#seekThumb').style.left = '0%';
@@ -1625,8 +1611,9 @@ function stopAll(){
 }
 function renderPlayer(){
   const t = curTrack(), p = pl(cur.pid);
+  $('#playerBar').classList.toggle('spotify-mode', !!(t && t.platform === 'spotify'));
   $('#npT').textContent = t ? t.title : 'Nessun brano';
-  $('#npS').textContent = t ? (t.author || (p ? p.name : '')) : 'Scegli un brano per iniziare';
+  $('#npS').textContent = t ? (t.author || (t.platform === 'spotify' ? 'Usa i controlli del player Spotify' : (p ? p.name : ''))) : 'Scegli un brano per iniziare';
   $('#pp').innerHTML = isPlaying ? ICON.pause : ICON.play;
   $('#npI').innerHTML = '♪' + (t ? thumbImg(t) : '');
   const x = $('#ext'); x.hidden = !t; if(t) x.href = t.url;
@@ -1648,6 +1635,8 @@ function exportPl(all){
     playlists:list.map(plItem => ({
       name:plItem.name,
       cover:plItem.cover || '',
+      spotifyEmbedUrl:plItem.spotifyEmbedUrl || '',
+      sourceUrl:plItem.sourceUrl || '',
       tracks:plItem.tracks.map(t => ({title:t.title, author:t.author || '', url:t.url, thumb:t.thumb || '', duration:t.duration || 0}))
     }))
   };
@@ -1670,14 +1659,17 @@ $('#file').onchange = async e => {
           title:String((t.title || '')).slice(0, 200) || defaultTitle(l),
           author:typeof t.author === 'string' ? t.author.slice(0, 120) : undefined,
           thumb:(typeof t.thumb === 'string' && /^https:\/\//.test(t.thumb)) ? t.thumb : '',
-          duration:Number(t.duration || 0)
+          duration:Number(t.duration || 0),
+          spotifyEmbedUrl:l.platform === 'spotify' ? spotifyTrackEmbedUrl(l.id) : ''
         };
       }).filter(Boolean);
       const base = String(pItem.name || 'Playlist importata').slice(0, 120); let name = base, k = 2;
       while(S.playlists.some(x => x.name === name)) name = base + ' (' + k++ + ')';
       const cover = (typeof pItem.cover === 'string' && pItem.cover.startsWith('data:image/')) ? pItem.cover : '';
       const newId = uid();
-      S.playlists.push({id:newId, name, cover, tracks});
+      const embedUrl = typeof pItem.spotifyEmbedUrl === 'string' && /^https:\/\/open\.spotify\.com\/embed\/playlist\/[A-Za-z0-9]{22}/.test(pItem.spotifyEmbedUrl) ? pItem.spotifyEmbedUrl : '';
+      const sourceUrl = typeof pItem.sourceUrl === 'string' && /^https:\/\/open\.spotify\.com\/playlist\//.test(pItem.sourceUrl) ? pItem.sourceUrl : '';
+      S.playlists.push({id:newId, name, cover, tracks, spotifyEmbedUrl:embedUrl, sourceUrl});
       lastCreatedId = newId;
       n++; tc += tracks.length;
     });
@@ -1723,13 +1715,14 @@ async function ensureMeta(){
   let ch = false;
   for(const p of S.playlists){
     for(const t of p.tracks){
-      if(t.author === undefined || (t.platform === 'spotify' && (!t.thumb || !t.author || !t.duration || /^Brano Spotify \(/i.test(t.title)))){
+      if(t.author === undefined || (t.platform === 'spotify' && (!t.thumb || !t.spotifyEmbedUrl || /^Brano Spotify \(/i.test(t.title)))){
         const i = await fetchInfo({platform:t.platform, vid:t.vid, url:t.url});
         if(i){
           if(i.title && /^Brano Spotify \(/i.test(t.title)) t.title = i.title;
           if(t.author === undefined || !t.author) t.author = i.author;
           if(!t.thumb) t.thumb = i.thumb;
           if(!t.duration && i.duration) t.duration = Number(i.duration);
+          if(t.platform === 'spotify' && i.embedUrl) t.spotifyEmbedUrl = i.embedUrl;
           ch = true;
         }
       }
