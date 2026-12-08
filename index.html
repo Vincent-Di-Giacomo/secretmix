@@ -351,13 +351,13 @@ async function configureSpotifyExtractor(){
   const old = getSpotifyExtractorConfig();
   const values = await ask({
     title:'Server Spotify (senza Premium)',
-    text:'Secret Mix usa un piccolo server locale con Chromium per leggere le playlist pubbliche. Avvialo prima con npm start. Per uso sul tuo PC lascia l’indirizzo predefinito. Per un server remoto inserisci il suo URL HTTPS e, se configurata, la chiave API.',
+    text:'Secret Mix usa un server Chromium per leggere i dati pubblici di Spotify e cercare i brani su YouTube. Per Render inserisci l’URL HTTPS del servizio e la chiave API configurata nelle Environment Variables.',
     input:true,
     label1:'Indirizzo del server',
     placeholder1:'http://127.0.0.1:8787',
     value:old.baseUrl,
     label2:'Chiave API (facoltativa in locale)',
-    placeholder2:'Lascia vuoto per il server locale',
+    placeholder2:'La chiave configurata su Render',
     value2:old.apiKey,
     ok:'Verifica e salva'
   });
@@ -372,8 +372,8 @@ async function configureSpotifyExtractor(){
   }
   localStorage.setItem(SPOTIFY_EXTRACTOR_CONFIG_KEY, JSON.stringify({baseUrl, apiKey}));
   try{
-    const health = await spotifyExtractorRequest('/health');
-    if(!health || !health.ok) throw new Error('Il servizio non ha restituito una risposta valida.');
+    const health = await spotifyExtractorRequest('/api/status');
+    if(!health || !health.ok || health.authenticated !== true) throw new Error('Il server risponde, ma la chiave API non è stata verificata.');
     toast('Server Spotify collegato correttamente ✓');
   }catch(err){
     toast(err.message || 'Server non raggiungibile. Controlla che sia avviato.', true, true);
@@ -550,11 +550,28 @@ const defaultTitle = l => l.platform === 'youtube' ? 'Video YouTube (' + l.id + 
 /* ============ Recupero Info Brano (Titolo, Artista, Copertina) ============ */
 function cleanSpotifyTitle(raw){
   if(!raw) return '';
-  return raw
+  return String(raw)
+    .replace(/\s*[-–—]\s*(?:song|track)\b.*$/i, '')
     .replace(/\s*-\s*song and lyrics by\s+.*$/i, '')
     .replace(/\s*-\s*brano e testo di\s+.*$/i, '')
+    .replace(/\s*,?\s*(?:a|an)\s+(?:song|track)\s+by\s+.*?(?:\s+on\s+Spotify)?$/i, '')
     .replace(/\s*\|\s*Spotify$/i, '')
     .trim();
+}
+
+function inferSpotifyArtist(raw){
+  const value = String(raw || '').replace(/\s+/g, ' ').trim();
+  if(!value) return '';
+  const patterns = [
+    /\b(?:song|track|brano)\b.*?\bby\s+(.+?)(?:\s*[|·•]|$)/i,
+    /,\s*(?:a|an)\s+(?:song|track)\s+by\s+(.+?)\s+on\s+Spotify\.?$/i,
+    /\s[-–—]\s*(?:song|track)(?:,.*)?\s+by\s+(.+?)(?:\s*\|\s*Spotify)?$/i
+  ];
+  for(const pattern of patterns){
+    const match = value.match(pattern);
+    if(match && match[1]) return match[1].replace(/\s*\|\s*Spotify$/i, '').trim();
+  }
+  return '';
 }
 
 async function fetchInfo(l){
@@ -572,46 +589,50 @@ async function fetchInfo(l){
     return {title:'', author:'', thumb:trackId ? 'https://i.ytimg.com/vi/' + trackId + '/mqdefault.jpg' : ''};
   }
 
-  // Prima prova il servizio Playwright locale: non richiede Client ID né Premium.
+  // Il backend può conoscere il titolo ma non aver trovato l'artista: in quel caso
+  // non interrompiamo il recupero e completiamo i dati con i metadati pubblici.
+  let serverInfo = {title:'', author:'', thumb:'', duration:0};
   try{
     const result = await spotifyExtractorRequest('/api/spotify/track', {url:trackUrl});
-    if(result && result.title){
-      return {
-        title:cleanSpotifyTitle(result.title) || '',
-        author:String(result.author || ''),
+    if(result){
+      serverInfo = {
+        title:cleanSpotifyTitle(result.title || ''),
+        author:String(result.author || '').trim(),
         thumb:String(result.thumb || ''),
         duration:Number(result.duration || 0)
       };
+      if(serverInfo.author && serverInfo.title && serverInfo.thumb) return serverInfo;
     }
-  }catch(_){ /* Fallback pubblico oEmbed/metadati: utile anche quando il server locale è spento. */ }
+  }catch(err){
+    console.warn('Secret Mix: recupero metadati Spotify dal server non riuscito:', err && err.message ? err.message : err);
+  }
 
-  let title = '', author = '', thumb = '';
+  let title = serverInfo.title || '', author = serverInfo.author || '', thumb = serverInfo.thumb || '';
   const [oe, embedHtml, pageHtml] = await Promise.all([
     fetchJsonFast('https://open.spotify.com/oembed?url=' + encodeURIComponent(trackUrl)),
     fetchTextFast('https://open.spotify.com/embed/track/' + trackId, 60),
     fetchTextFast('https://open.spotify.com/track/' + trackId, 60)
   ]);
   if(oe){
-    if(oe.title) title = cleanSpotifyTitle(oe.title);
-    if(oe.thumbnail_url) thumb = oe.thumbnail_url;
+    if(!title && oe.title) title = cleanSpotifyTitle(oe.title);
+    if(!author && oe.title) author = inferSpotifyArtist(oe.title);
+    if(!thumb && oe.thumbnail_url) thumb = oe.thumbnail_url;
   }
-  for(const html of [embedHtml, pageHtml]){
-    if(!html) continue;
-    const doc = new DOMParser().parseFromString(html, 'text/html');
-    if(!title){
-      const ogT = doc.querySelector('meta[property="og:title"]')?.content?.trim() || doc.querySelector('title')?.textContent?.trim() || '';
-      if(ogT) title = cleanSpotifyTitle(ogT);
-    }
+  for(const pageHtmlText of [embedHtml, pageHtml]){
+    if(!pageHtmlText) continue;
+    const doc = new DOMParser().parseFromString(pageHtmlText, 'text/html');
+    const rawOgTitle = doc.querySelector('meta[property="og:title"]')?.content?.trim() || doc.querySelector('title')?.textContent?.trim() || '';
+    const description = doc.querySelector('meta[property="og:description"]')?.content?.trim() || doc.querySelector('meta[name="description"]')?.content?.trim() || '';
+    if(!title) title = cleanSpotifyTitle(rawOgTitle);
+    if(!author) author = inferSpotifyArtist(rawOgTitle) || inferSpotifyArtist(description);
     if(!thumb) thumb = doc.querySelector('meta[property="og:image"]')?.content?.trim() || '';
     if(!author){
-      const ogDesc = doc.querySelector('meta[property="og:description"]')?.content?.trim() || doc.querySelector('meta[name="description"]')?.content?.trim() || '';
-      const byMatch = ogDesc.match(/(?:song|track|brano)\s+by\s+([^·•\n]+?)(?:\s*[·•]|$)/i);
-      if(byMatch) author = byMatch[1].trim();
-      else if(ogDesc.includes(' - ')) author = ogDesc.split(' - ')[0].trim();
+      const artists = [...doc.querySelectorAll('a[href*="/artist/"]')].map(a => a.textContent.trim()).filter(Boolean);
+      if(artists.length) author = [...new Set(artists)].join(', ');
     }
     if(title && author && thumb) break;
   }
-  return {title, author, thumb, duration:0};
+  return {title, author, thumb, duration:serverInfo.duration || 0};
 }
 
 /* ============ Risoluzione Audio Full (Esclude Clip/Snippet/Preview Brevi < 60s!) ============ */
@@ -710,6 +731,34 @@ async function resolveYTId(query, excludedIds, expected = {}){
     [expectedArtist, cleanTitle, 'official audio'].filter(Boolean).join(' '),
     [expectedArtist, cleanTitle].filter(Boolean).join(' ')
   ].filter(q => q.length > 1))];
+
+  // Prima cerca YouTube dal backend Render: evita CORS e proxy Piped/Invidious
+  // che spesso non accettano richieste provenienti da GitHub Pages.
+  try{
+    const serverCandidates = [];
+    for(const q of queries){
+      const data = await spotifyExtractorRequest('/api/youtube/search', {query:q, maxResults:20});
+      if(Array.isArray(data.items)) serverCandidates.push(...data.items);
+    }
+    const ranked = new Map();
+    for(const item of serverCandidates){
+      const candidate = isValidFullSongCandidate({
+        videoId:item.videoId || item.id,
+        title:item.title,
+        author:item.author,
+        duration:item.duration
+      }, excl, expectedDuration);
+      if(!candidate) continue;
+      const score = scoreSongCandidate(candidate, expectedTitle, expectedArtist, expectedDuration);
+      if(score < 0) continue;
+      const previous = ranked.get(candidate.id);
+      if(!previous || score > previous.score) ranked.set(candidate.id, {...candidate, score});
+    }
+    const bestServer = [...ranked.values()].sort((a,b) => b.score - a.score)[0];
+    if(bestServer && bestServer.score >= (expectedArtist ? 4.7 : 4.1)) return bestServer.id;
+  }catch(err){
+    console.warn('Secret Mix: ricerca YouTube tramite server non riuscita; provo le fonti alternative:', err && err.message ? err.message : err);
+  }
 
   const tasks = [];
   for(const q of queries){
@@ -1229,7 +1278,7 @@ async function addTrack(){
   const info = await fetchInfo(l);
   if(!title && info && info.title) title = info.title;
   if(!title && l.platform === 'spotify'){
-    setStatus('Non riesco a leggere il titolo automaticamente. Avvia il server Spotify oppure inserisci il titolo manualmente.', 'err');
+    setStatus('Non riesco a leggere titolo e artista da Spotify. Verifica il server Spotify e riprova.', 'err');
     return;
   }
   if(!title) title = defaultTitle(l);

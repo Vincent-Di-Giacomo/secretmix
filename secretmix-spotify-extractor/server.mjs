@@ -7,8 +7,8 @@ const API_KEY = String(process.env.SECRET_MIX_API_KEY || '').trim();
 const MAX_BODY = 24 * 1024;
 const REQUEST_TIMEOUT_MS = 240_000;
 const MAX_SCROLL_STEPS = 700;
-const MAX_CONCURRENT = 2;
-const VERSION = '1.0.0';
+const MAX_CONCURRENT = 1;
+const VERSION = '1.1.0';
 
 let browserPromise = null;
 let activeJobs = 0;
@@ -69,7 +69,7 @@ async function getBrowser() {
   if (!browserPromise) {
     browserPromise = chromium.launch({
       headless: true,
-      args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage']
+      args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', '--disable-gpu', '--disable-extensions', '--disable-background-networking', '--disable-default-apps', '--no-zygote', '--renderer-process-limit=2']
     }).catch(err => {
       browserPromise = null;
       throw err;
@@ -139,46 +139,144 @@ async function createPage(signal) {
   return { context, page };
 }
 
+function cleanTrackTitle(raw) {
+  return String(raw || '')
+    .replace(/\s*\|\s*Spotify\s*$/i, '')
+    .replace(/\s*[-–—]\s*(?:song|track)\b.*$/i, '')
+    .replace(/\s*,?\s*(?:a|an)\s+(?:song|track)\s+by\s+.*?(?:\s+on\s+Spotify)?$/i, '')
+    .trim();
+}
+
+function artistFromText(raw) {
+  const value = String(raw || '').replace(/\s+/g, ' ').trim();
+  if (!value) return '';
+  const patterns = [
+    /\b(?:song|track|brano)\b.*?\bby\s+(.+?)(?:\s*[|·•]|$)/i,
+    /,\s*(?:a|an)\s+(?:song|track)\s+by\s+(.+?)\s+on\s+Spotify\.?$/i,
+    /\s[-–—]\s*(?:song|track)(?:,.*)?\s+by\s+(.+?)(?:\s*\|\s*Spotify)?$/i
+  ];
+  for (const pattern of patterns) {
+    const match = value.match(pattern);
+    if (match?.[1]) return match[1].replace(/\s*\|\s*Spotify$/i, '').trim();
+  }
+  return '';
+}
+
 async function scrapeTrack(id, signal) {
   const { context, page } = await createPage(signal);
   try {
     await page.goto(`https://open.spotify.com/track/${id}`, { waitUntil: 'domcontentloaded', timeout: 45_000 });
-    await page.waitForTimeout(3500);
+    await page.waitForTimeout(5000);
     const data = await page.evaluate(() => {
-      const get = selector => document.querySelector(selector)?.textContent?.trim() || '';
-      const title = get('h1') || document.querySelector('meta[property="og:title"]')?.content || '';
-      const description = document.querySelector('meta[property="og:description"]')?.content || document.querySelector('meta[name="description"]')?.content || '';
-      const ogImage = document.querySelector('meta[property="og:image"]')?.content || '';
-      const images = [...document.querySelectorAll('img')].map(img => img.currentSrc || img.src).filter(Boolean);
+      const meta = selector => document.querySelector(selector)?.getAttribute('content')?.trim() || '';
+      const h1 = document.querySelector('h1')?.textContent?.trim() || '';
+      const ogTitle = meta('meta[property="og:title"]');
+      const docTitle = document.title || '';
+      const description = meta('meta[property="og:description"]') || meta('meta[name="description"]');
+      const ogImage = meta('meta[property="og:image"]');
       const artistLinks = [...document.querySelectorAll('a[href*="/artist/"]')]
         .map(a => a.textContent.trim()).filter(Boolean);
-      const time = [...document.querySelectorAll('time')].map(el => el.textContent.trim()).find(Boolean) || '';
-      const heading = title.replace(/\s*\|\s*Spotify\s*$/i, '').trim();
-      let artist = [...new Set(artistLinks)].join(', ');
-      if (!artist) {
-        const m = description.match(/(?:song|track|brano)\s+by\s+([^·•\n]+)/i);
-        if (m) artist = m[1].trim();
-      }
-      return { title: heading, author: artist, thumb: ogImage || images[0] || '', duration: time };
+      const metaMusicians = [...document.querySelectorAll('meta[property="music:musician"]')]
+        .map(m => m.content || '').filter(Boolean);
+      const durationMeta = meta('meta[property="music:duration"]');
+      const durationTime = [...document.querySelectorAll('time')].map(el => el.textContent.trim()).find(Boolean) || '';
+      const image = ogImage || [...document.querySelectorAll('img')].map(img => img.currentSrc || img.src).find(Boolean) || '';
+      return { h1, ogTitle, docTitle, description, artistLinks, metaMusicians, durationMeta, durationTime, image };
     });
-    const duration = parseDuration(data.duration);
-    if (!data.title || /^spotify$/i.test(data.title)) {
-      throw new Error('Spotify non mostra i metadati di questo brano in modalità pubblica.');
+
+    const rawTitle = data.h1 || data.ogTitle || data.docTitle;
+    let title = cleanTrackTitle(rawTitle);
+    if (!title && data.ogTitle) title = cleanTrackTitle(data.ogTitle);
+    let author = [...new Set(data.artistLinks)].join(', ');
+    if (!author) author = artistFromText(data.ogTitle) || artistFromText(data.description) || artistFromText(data.docTitle);
+    const duration = Number(data.durationMeta) || parseDuration(data.durationTime);
+
+    if (!title || /^spotify$/i.test(title)) {
+      throw new Error('Spotify non mostra il titolo del brano nella pagina pubblica. Il sito potrebbe aver richiesto l’accesso o limitato la richiesta dal server.');
     }
+
     return {
       success: true,
       id,
-      title: data.title,
-      author: data.author || '',
-      thumb: data.thumb || '',
+      title,
+      author: author || '',
+      thumb: data.image || '',
       duration,
-      source: 'spotify-public-page'
+      source: 'spotify-public-page',
+      warning: author ? '' : 'Spotify ha mostrato il titolo ma non il nome dell’artista nella pagina pubblica.'
     };
   } finally {
     await context.close().catch(() => {});
   }
 }
 
+function parseYouTubeDuration(text) {
+  const parts = String(text || '').trim().split(':').map(Number);
+  if (parts.length < 2 || parts.length > 3 || parts.some(n => !Number.isInteger(n) || n < 0)) return 0;
+  if (parts.length === 2) return parts[0] * 60 + parts[1];
+  return parts[0] * 3600 + parts[1] * 60 + parts[2];
+}
+
+async function scrapeYouTubeSearch(query, maxResults = 20, signal) {
+  const q = String(query || '').trim().slice(0, 200);
+  if (!q) throw new Error('Inserisci il titolo e l’artista da cercare su YouTube.');
+  const { context, page } = await createPage(signal);
+  try {
+    const searchUrl = 'https://www.youtube.com/results?hl=en&persist_hl=1&search_query=' + encodeURIComponent(q);
+    await page.goto(searchUrl, { waitUntil: 'domcontentloaded', timeout: 45_000 });
+    await page.waitForTimeout(1800);
+    const items = await page.evaluate((limit) => {
+      const textOf = value => value?.simpleText || value?.runs?.map(run => run.text || '').join('') || '';
+      const found = new Map();
+      const walk = node => {
+        if (!node || typeof node !== 'object') return;
+        const renderer = node.videoRenderer;
+        if (renderer && renderer.videoId && /^[\w-]{11}$/.test(renderer.videoId)) {
+          const title = textOf(renderer.title).trim();
+          const author = textOf(renderer.ownerText || renderer.shortBylineText || renderer.longBylineText).trim();
+          const durationText = textOf(renderer.lengthText).trim();
+          const id = renderer.videoId;
+          if (title && !found.has(id)) found.set(id, {
+            videoId: id,
+            title: title.slice(0, 200),
+            author: author.slice(0, 160),
+            duration: durationText,
+            durationSeconds: 0
+          });
+        }
+        if (Array.isArray(node)) {
+          for (const value of node) walk(value);
+        } else {
+          for (const [key, value] of Object.entries(node)) {
+            if (key !== 'videoRenderer') walk(value);
+          }
+        }
+      };
+      try { walk(window.ytInitialData || {}); } catch { /* DOM fallback below */ }
+      if (!found.size) {
+        for (const renderer of document.querySelectorAll('ytd-video-renderer')) {
+          const anchor = renderer.querySelector('a#video-title');
+          const href = anchor?.getAttribute('href') || '';
+          const id = href.match(/[?&]v=([\w-]{11})/)?.[1];
+          if (!id) continue;
+          const title = anchor.getAttribute('title') || anchor.textContent.trim();
+          const author = renderer.querySelector('#channel-name a, ytd-channel-name a')?.textContent?.trim() || '';
+          const duration = renderer.querySelector('ytd-thumbnail-overlay-time-status-renderer')?.innerText?.trim() || '';
+          if (title && !found.has(id)) found.set(id, { videoId: id, title: title.slice(0, 200), author: author.slice(0, 160), duration, durationSeconds: 0 });
+        }
+      }
+      return [...found.values()].slice(0, limit);
+    }, Math.max(5, Math.min(30, Number(maxResults) || 20)));
+
+    const normalised = items.map(item => ({
+      ...item,
+      durationSeconds: parseYouTubeDuration(item.duration)
+    }));
+    return { success: true, query: q, count: normalised.length, items: normalised, source: 'youtube-public-search' };
+  } finally {
+    await context.close().catch(() => {});
+  }
+}
 async function collectPlaylistRows(page) {
   return page.evaluate(() => {
     const rowCandidates = [...document.querySelectorAll('[data-testid="tracklist-row"], [data-testid^="tracklist-row-"], [role="row"]')];
@@ -388,12 +486,22 @@ const server = http.createServer(async (req, res) => {
       const browser = await getBrowser();
       send(res, 200, { ok: true, service: 'Secret Mix Spotify Extractor', version: VERSION, ready: true, chromium: browser.version() });
     } catch (err) {
-      send(res, 503, { ok: false, service: 'Secret Mix Spotify Extractor', version: VERSION, ready: false, message: 'Chromium non è installato o non si avvia. Esegui npx playwright install chromium.', detail: err.message });
+      send(res, 503, { ok: false, service: 'Secret Mix Spotify Extractor', version: VERSION, ready: false, message: 'Chromium non è installato o non si avvia.', detail: err.message });
     }
     return;
   }
 
-  if (req.method !== 'POST' || !['/api/spotify/playlist', '/api/spotify/track'].includes(url.pathname)) {
+  if (req.method === 'GET' && url.pathname === '/api/status') {
+    if (API_KEY && req.headers['x-secretmix-key'] !== API_KEY) {
+      send(res, 401, { ok: false, error: 'UNAUTHORIZED', message: 'Chiave del server non valida.' });
+      return;
+    }
+    send(res, 200, { ok: true, authenticated: true, service: 'Secret Mix Spotify Extractor', version: VERSION });
+    return;
+  }
+
+  const allowedPosts = ['/api/spotify/playlist', '/api/spotify/track', '/api/youtube/search'];
+  if (req.method !== 'POST' || !allowedPosts.includes(url.pathname)) {
     send(res, 404, { error: 'NOT_FOUND', message: 'Endpoint non trovato.' });
     return;
   }
@@ -411,28 +519,38 @@ const server = http.createServer(async (req, res) => {
   try { payload = await readJson(req); }
   catch (err) { send(res, 400, { error: 'BAD_REQUEST', message: err.message }); return; }
 
-  let spotify;
-  try { spotify = parseSpotifyUrl(payload.url, url.pathname.endsWith('/playlist') ? 'playlist' : 'track'); }
-  catch (err) { send(res, 400, { error: 'INVALID_SPOTIFY_URL', message: err.message }); return; }
-
+  console.log(`[request] ${req.method} ${url.pathname}`);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   try {
     const result = await withSlot(async () => {
+      if (url.pathname === '/api/youtube/search') {
+        return await scrapeYouTubeSearch(payload.query, payload.maxResults, controller.signal);
+      }
+      let spotify;
+      try { spotify = parseSpotifyUrl(payload.url, url.pathname.endsWith('/playlist') ? 'playlist' : 'track'); }
+      catch (err) { const error = new Error(err.message); error.statusCode = 400; throw error; }
       if (url.pathname.endsWith('/playlist')) return await scrapePlaylist(spotify.id, controller.signal);
       return await scrapeTrack(spotify.id, controller.signal);
     }, controller.signal);
+
     if (url.pathname.endsWith('/playlist') && !result.complete) {
+      console.log(`[result] playlist incomplete: ${result.tracks?.length || 0}/${result.totalTracks ?? 'unknown'}`);
       send(res, 422, { error: 'INCOMPLETE_PLAYLIST', message: result.message, partial: result });
     } else {
+      if (url.pathname === '/api/spotify/track') console.log(`[result] Spotify track: title=${Boolean(result.title)} artist=${Boolean(result.author)} image=${Boolean(result.thumb)}`);
+      if (url.pathname === '/api/youtube/search') console.log(`[result] YouTube search returned ${result.count || 0} candidates`);
+      if (url.pathname.endsWith('/playlist')) console.log(`[result] playlist complete: ${result.tracks?.length || 0}`);
       send(res, 200, result);
     }
   } catch (err) {
-    send(res, 502, {
-      error: 'SPOTIFY_EXTRACTION_FAILED',
+    console.error(`[error] ${url.pathname}: ${err && err.message ? err.message : 'unknown error'}`);
+    const statusCode = Number(err && err.statusCode) || 502;
+    send(res, statusCode, {
+      error: statusCode === 400 ? 'INVALID_SPOTIFY_URL' : 'SPOTIFY_EXTRACTION_FAILED',
       message: controller.signal.aborted
         ? 'L’estrazione ha superato il tempo massimo. Riprova.'
-        : (err && err.message ? err.message : 'Errore durante la lettura della pagina Spotify.')
+        : (err && err.message ? err.message : 'Errore durante la lettura della pagina esterna.')
     });
   } finally {
     clearTimeout(timer);
