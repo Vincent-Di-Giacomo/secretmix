@@ -265,11 +265,11 @@ function toast(msg, err){
 function setStatus(msg, cls){ const s = $('#status'); s.textContent = msg || ''; s.className = 'st ' + (cls || ''); }
 
 /* ============ Stato + salvataggio locale ============ */
-const KEY = 'secretmix_v6';
+const KEY = 'secretmix_v7';
 let S = load();
 function load(){
   try{
-    const d = JSON.parse(localStorage.getItem(KEY)) || JSON.parse(localStorage.getItem('secretmix_v5')) || JSON.parse(localStorage.getItem('secretmix_v4'));
+    const d = JSON.parse(localStorage.getItem(KEY)) || JSON.parse(localStorage.getItem('secretmix_v6')) || JSON.parse(localStorage.getItem('secretmix_v5')) || JSON.parse(localStorage.getItem('secretmix_v4'));
     if(d && Array.isArray(d.playlists)) return d;
   }catch(e){}
   return {playlists:[], activeId:null};
@@ -285,53 +285,61 @@ const active = () => pl(S.activeId) || S.playlists[0] || null;
 async function fetchTextFast(url){
   const attempts = [
     async () => {
-      const c = new AbortController(), to = setTimeout(() => c.abort(), 3500);
+      const c = new AbortController(), to = setTimeout(() => c.abort(), 3200);
       try{
         const r = await fetch(url, {signal:c.signal});
         if(!r.ok) return null;
         const txt = await r.text();
-        return (txt && txt.length > 80) ? txt : null;
+        return (txt && txt.length > 40) ? txt : null;
+      }finally{ clearTimeout(to); }
+    },
+    async () => {
+      const c = new AbortController(), to = setTimeout(() => c.abort(), 7000);
+      try{
+        const r = await fetch('https://corsproxy.io/?url=' + encodeURIComponent(url), {signal:c.signal});
+        if(!r.ok) return null;
+        const txt = await r.text();
+        return (txt && txt.length > 40) ? txt : null;
+      }finally{ clearTimeout(to); }
+    },
+    async () => {
+      const c = new AbortController(), to = setTimeout(() => c.abort(), 7000);
+      try{
+        const r = await fetch('https://corsproxy.io/?' + encodeURIComponent(url), {signal:c.signal});
+        if(!r.ok) return null;
+        const txt = await r.text();
+        return (txt && txt.length > 40) ? txt : null;
       }finally{ clearTimeout(to); }
     },
     async () => {
       const c = new AbortController(), to = setTimeout(() => c.abort(), 7500);
       try{
-        const r = await fetch('https://corsproxy.io/?' + encodeURIComponent(url), {signal:c.signal});
-        if(!r.ok) return null;
-        const txt = await r.text();
-        return (txt && txt.length > 80) ? txt : null;
-      }finally{ clearTimeout(to); }
-    },
-    async () => {
-      const c = new AbortController(), to = setTimeout(() => c.abort(), 8000);
-      try{
         const r = await fetch('https://api.allorigins.win/raw?url=' + encodeURIComponent(url), {signal:c.signal});
         if(!r.ok) return null;
         const txt = await r.text();
-        return (txt && txt.length > 80) ? txt : null;
+        return (txt && txt.length > 40) ? txt : null;
       }finally{ clearTimeout(to); }
     },
     async () => {
-      const c = new AbortController(), to = setTimeout(() => c.abort(), 8000);
+      const c = new AbortController(), to = setTimeout(() => c.abort(), 7500);
       try{
         const r = await fetch('https://api.allorigins.win/get?url=' + encodeURIComponent(url), {signal:c.signal});
         if(!r.ok) return null;
         const j = await r.json();
-        return (j && j.contents && j.contents.length > 80) ? j.contents : null;
+        return (j && j.contents && j.contents.length > 40) ? j.contents : null;
       }finally{ clearTimeout(to); }
     },
     async () => {
-      const c = new AbortController(), to = setTimeout(() => c.abort(), 8000);
+      const c = new AbortController(), to = setTimeout(() => c.abort(), 7500);
       try{
         const r = await fetch('https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(url), {signal:c.signal});
         if(!r.ok) return null;
         const txt = await r.text();
-        return (txt && txt.length > 80) ? txt : null;
+        return (txt && txt.length > 40) ? txt : null;
       }finally{ clearTimeout(to); }
     }
   ];
 
-  // Lancia tutti in parallelo e restituisce la prima risposta valida
   return await new Promise(resolve => {
     let pending = attempts.length, done = false;
     attempts.forEach(fn => {
@@ -425,6 +433,14 @@ function parsePlaylistLink(raw){
 const defaultTitle = l => l.platform === 'youtube' ? 'Video YouTube (' + l.id + ')' : 'Brano Spotify (' + l.id.slice(0, 6) + ')';
 
 /* ============ Recupero Info Brano (Titolo, Artista, Copertina) ============ */
+function cleanSpotifyTitle(raw){
+  if(!raw) return '';
+  return raw
+    .replace(/\s*-\s*song and lyrics by\s+.*$/i, '')
+    .replace(/\s*\|\s*Spotify$/i, '')
+    .trim();
+}
+
 async function fetchInfo(l){
   if(l.platform === 'youtube'){
     const j = await fetchJsonFast('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent(l.url));
@@ -438,19 +454,20 @@ async function fetchInfo(l){
     return {title:'', author:'', thumb:'https://i.ytimg.com/vi/' + l.id + '/mqdefault.jpg'};
   }
 
-  // Spotify: oEmbed + pagina embed/web in parallelo
   let title = '', author = '', thumb = '';
-  const [oe, html] = await Promise.all([
+  const [oe, embedHtml, pageHtml] = await Promise.all([
     fetchJsonFast('https://open.spotify.com/oembed?url=' + encodeURIComponent(l.url)),
-    fetchTextFast('https://open.spotify.com/embed/track/' + l.id)
+    fetchTextFast('https://open.spotify.com/embed/track/' + l.id),
+    fetchTextFast('https://open.spotify.com/track/' + l.id)
   ]);
 
   if(oe){
-    if(oe.title) title = oe.title.trim();
+    if(oe.title) title = cleanSpotifyTitle(oe.title);
     if(oe.thumbnail_url) thumb = oe.thumbnail_url;
   }
 
-  if(html){
+  for(const html of [embedHtml, pageHtml]){
+    if(!html) continue;
     const doc = new DOMParser().parseFromString(html, 'text/html');
     const nextData = doc.getElementById('__NEXT_DATA__');
     if(nextData){
@@ -458,8 +475,8 @@ async function fetchInfo(l){
         const data = JSON.parse(nextData.textContent);
         const entity = data?.props?.pageProps?.state?.data?.entity;
         if(entity){
-          if(!title && entity.name) title = entity.name.trim();
-          if(Array.isArray(entity.artists) && entity.artists.length){
+          if(!title && entity.name) title = cleanSpotifyTitle(entity.name);
+          if(!author && Array.isArray(entity.artists) && entity.artists.length){
             author = entity.artists.map(a => a.name).filter(Boolean).join(', ');
           }
           if(!thumb && entity.coverArt?.sources?.length){
@@ -468,53 +485,67 @@ async function fetchInfo(l){
         }
       }catch(e){}
     }
-    if(!title) title = doc.querySelector('meta[property="og:title"]')?.content?.trim() || '';
-    if(!thumb) thumb = doc.querySelector('meta[property="og:image"]')?.content?.trim() || '';
+    if(!title){
+      const ogT = doc.querySelector('meta[property="og:title"]')?.content?.trim() || doc.querySelector('title')?.textContent?.trim() || '';
+      if(ogT) title = cleanSpotifyTitle(ogT);
+    }
+    if(!thumb){
+      thumb = doc.querySelector('meta[property="og:image"]')?.content?.trim() || '';
+    }
     if(!author){
       const musDesc = doc.querySelector('meta[name="music:musician_description"],meta[property="music:musician_description"]')?.content?.trim();
-      const ogDesc = doc.querySelector('meta[property="og:description"]')?.content?.trim();
+      const ogDesc = doc.querySelector('meta[property="og:description"]')?.content?.trim() || doc.querySelector('meta[name="description"]')?.content?.trim() || '';
       if(musDesc) author = musDesc;
       else if(ogDesc){
-        const parts = ogDesc.split('·').map(s => s.trim());
-        if(parts.length >= 2) author = parts[0];
-        else if(ogDesc.includes(' - ')) author = ogDesc.split(' - ')[0].trim();
+        const byMatch = ogDesc.match(/(?:song|track)\s+by\s+([^·•\n]+?)(?:\s*[·•]|$)/i);
+        if(byMatch) author = byMatch[1].trim();
+        else {
+          const parts = ogDesc.split(/[·•]/).map(s => s.trim()).filter(Boolean);
+          if(parts.length >= 2) author = parts[1].replace(/\s*-\s*Single$/i, '').trim();
+          else if(ogDesc.includes(' - ')) author = ogDesc.split(' - ')[0].trim();
+        }
       }
     }
+    if(title && author && thumb) break;
   }
 
   return {title, author, thumb};
 }
 
-/* ============ Risoluzione Audio Full (Multi-sorgente: Piped API + Invidious API + YouTube Search) ============ */
+/* ============ Risoluzione Audio Full (Ricerca Parallela Ampia su YouTube / Piped / Invidious) ============ */
 async function resolveYTId(query){
-  const cleanQ = (query || '').replace(/\(.*?\)|\[.*?\]/g, ' ').replace(/\s+/g, ' ').trim();
+  const cleanQ = (query || '')
+    .replace(/\(.*?\)|\[.*?\]/g, ' ')
+    .replace(/\b(feat\.?|ft\.?|remaster(?:ed)?|official\s*(?:video|audio|lyric\s*video)|hd|hq)\b/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
   if(!cleanQ) return null;
 
-  const searchTasks = [
-    // 1) Piped API (ritorna JSON pulito dei risultati YouTube)
-    async () => {
-      const j = await fetchJsonFast('https://pipedapi.kavin.rocks/search?q=' + encodeURIComponent(cleanQ) + '&filter=music_songs');
+  const queries = [cleanQ + ' audio', cleanQ];
+  const searchTasks = [];
+
+  for(const q of queries){
+    searchTasks.push(async () => {
+      const j = await fetchJsonFast('https://pipedapi.kavin.rocks/search?q=' + encodeURIComponent(q) + '&filter=music_songs');
       const item = j && Array.isArray(j.items) && j.items.find(x => x.url && x.url.includes('v='));
       if(item){
         const m = item.url.match(/v=([\w-]{11})/);
         if(m) return m[1];
       }
       return null;
-    },
-    // 2) Invidious API (ritorna JSON pulito dei video)
-    async () => {
-      const j = await fetchJsonFast('https://inv.nadeko.net/api/v1/search?q=' + encodeURIComponent(cleanQ) + '&type=video');
+    });
+    searchTasks.push(async () => {
+      const j = await fetchJsonFast('https://inv.nadeko.net/api/v1/search?q=' + encodeURIComponent(q) + '&type=video');
       const item = Array.isArray(j) && j.find(x => x.videoId && /^[\w-]{11}$/.test(x.videoId));
       return item ? item.videoId : null;
-    },
-    // 3) Scraping diretto risultati YouTube via proxy
-    async () => {
-      const html = await fetchTextFast('https://www.youtube.com/results?search_query=' + encodeURIComponent(cleanQ + ' official audio'));
+    });
+    searchTasks.push(async () => {
+      const html = await fetchTextFast('https://www.youtube.com/results?search_query=' + encodeURIComponent(q));
       if(!html) return null;
       const m = html.match(/"videoId":"([\w-]{11})"/);
       return m ? m[1] : null;
-    }
-  ];
+    });
+  }
 
   return await new Promise(resolve => {
     let pending = searchTasks.length, done = false;
@@ -529,15 +560,26 @@ async function resolveYTId(query){
   });
 }
 
-/* ============ Importazione Intere Playlist (YouTube & Spotify con API + XML + Embed Fallback) ============ */
-async function fetchRemotePlaylistTracks(l){
+/* ============ Importazione Intere Playlist (YouTube & Spotify con Nome Automatico) ============ */
+function cleanSpotifyPlaylistName(raw, fallback){
+  if(!raw) return fallback;
+  let n = raw
+    .replace(/\s*\|\s*Spotify$/i, '')
+    .replace(/\s*-\s*playlist by\s+.*$/i, '')
+    .trim();
+  if(!n || /^Spotify\s*[–-]\s*Web Player/i.test(n)) return fallback;
+  return n.slice(0, 120);
+}
+
+async function fetchRemotePlaylistData(l){
   if(l.platform === 'youtube'){
+    const fallbackName = 'Playlist YouTube';
     const tasks = [
-      // Fonte 1: Feed XML ufficiale YouTube (funziona per tutte le playlist pubbliche/non in elenco)
       async () => {
         const xml = await fetchTextFast('https://www.youtube.com/feeds/videos.xml?playlist_id=' + l.id);
         if(!xml) return null;
         const doc = new DOMParser().parseFromString(xml, 'text/xml');
+        const feedTitle = (doc.querySelector('feed > title')?.textContent || '').trim();
         const entries = doc.querySelectorAll('entry');
         const tracks = [], seen = new Set();
         entries.forEach(en => {
@@ -556,9 +598,8 @@ async function fetchRemotePlaylistTracks(l){
             });
           }
         });
-        return tracks.length ? tracks : null;
+        return tracks.length ? {name: feedTitle || fallbackName, tracks} : null;
       },
-      // Fonte 2: Piped API playlists (supporta anche playlist molto lunghe)
       async () => {
         const j = await fetchJsonFast('https://pipedapi.kavin.rocks/playlists/' + l.id);
         if(!j || !Array.isArray(j.relatedStreams)) return null;
@@ -575,9 +616,8 @@ async function fetchRemotePlaylistTracks(l){
             thumb:'https://i.ytimg.com/vi/' + m[1] + '/mqdefault.jpg'
           });
         }
-        return tracks.length ? tracks : null;
+        return tracks.length ? {name: (j.name || fallbackName).slice(0, 120), tracks} : null;
       },
-      // Fonte 3: Invidious API playlists
       async () => {
         const j = await fetchJsonFast('https://inv.nadeko.net/api/v1/playlists/' + l.id);
         if(!j || !Array.isArray(j.videos)) return null;
@@ -593,12 +633,17 @@ async function fetchRemotePlaylistTracks(l){
             thumb:'https://i.ytimg.com/vi/' + v.videoId + '/mqdefault.jpg'
           });
         }
-        return tracks.length ? tracks : null;
+        return tracks.length ? {name: (j.title || fallbackName).slice(0, 120), tracks} : null;
       },
-      // Fonte 4: Pagina HTML YouTube playlist
       async () => {
         const txt = await fetchTextFast('https://www.youtube.com/playlist?list=' + l.id + '&hl=en');
         if(!txt) return null;
+        const titleM = txt.match(/"title":\{"simpleText":"((?:[^"\\]|\\.)*)"\}/) || txt.match(/<title>(.*?)<\/title>/i);
+        let plName = fallbackName;
+        if(titleM && titleM[1]){
+          try{ plName = JSON.parse('"' + titleM[1] + '"'); }catch(e){ plName = titleM[1]; }
+          plName = plName.replace(/\s*-\s*YouTube$/i, '').trim() || fallbackName;
+        }
         const tracks = [], seen = new Set();
         const r = /"playlistVideoRenderer":\{"videoId":"([\w-]{11})"[\s\S]*?"title":\{"runs":\[\{"text":"((?:[^"\\]|\\.)*)"\}/g;
         let m;
@@ -613,7 +658,7 @@ async function fetchRemotePlaylistTracks(l){
             title:rawTitle, author:'', thumb:'https://i.ytimg.com/vi/' + m[1] + '/mqdefault.jpg'
           });
         }
-        return tracks.length ? tracks : null;
+        return tracks.length ? {name: plName.slice(0, 120), tracks} : null;
       }
     ];
 
@@ -621,32 +666,44 @@ async function fetchRemotePlaylistTracks(l){
       let pending = tasks.length, done = false;
       tasks.forEach(fn => {
         fn().then(res => {
-          if(!done && res && res.length){ done = true; resolve(res); }
-          else if(--pending === 0 && !done) resolve([]);
+          if(!done && res && res.tracks && res.tracks.length){ done = true; resolve(res); }
+          else if(--pending === 0 && !done) resolve(null);
         }).catch(() => {
-          if(--pending === 0 && !done) resolve([]);
+          if(--pending === 0 && !done) resolve(null);
         });
       });
     });
   }
 
   if(l.platform === 'spotify'){
-    const [embedHtml, pageHtml] = await Promise.all([
+    const fallbackName = 'Playlist Spotify';
+    const [oe, embedHtml, pageHtml] = await Promise.all([
+      fetchJsonFast('https://open.spotify.com/oembed?url=' + encodeURIComponent(l.url)),
       fetchTextFast('https://open.spotify.com/embed/playlist/' + l.id),
       fetchTextFast('https://open.spotify.com/playlist/' + l.id)
     ]);
 
-    for(const html of [embedHtml, pageHtml]){
-      if(!html) continue;
-      const doc = new DOMParser().parseFromString(html, 'text/html');
-      const nextData = doc.getElementById('__NEXT_DATA__');
-      const tracks = [], seen = new Set();
+    let detectedName = oe && oe.title ? cleanSpotifyPlaylistName(oe.title, fallbackName) : fallbackName;
 
+    function extractTracksFromHtml(html){
+      const tracks = [];
+      const seen = new Set();
+      let foundName = '';
+      if(!html) return {name:'', tracks};
+
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      const ogTitle = doc.querySelector('meta[property="og:title"]')?.content?.trim() || doc.querySelector('title')?.textContent?.trim() || '';
+      if(ogTitle) foundName = cleanSpotifyPlaylistName(ogTitle, '');
+
+      const nextData = doc.getElementById('__NEXT_DATA__');
       if(nextData){
         try{
           const json = JSON.parse(nextData.textContent);
           const walk = obj => {
             if(!obj || typeof obj !== 'object') return;
+            if(!foundName && typeof obj.name === 'string' && obj.name.trim() && Array.isArray(obj.trackList)){
+              foundName = cleanSpotifyPlaylistName(obj.name, '');
+            }
             if(Array.isArray(obj.trackList)){
               for(const item of obj.trackList){
                 const trackId = (item.uri || '').split(':').pop();
@@ -655,38 +712,70 @@ async function fetchRemotePlaylistTracks(l){
                 tracks.push({
                   id:uid(), platform:'spotify', vid:trackId,
                   url:'https://open.spotify.com/track/' + trackId,
-                  title:item.title || 'Brano Spotify',
+                  title:cleanSpotifyTitle(item.title) || 'Brano Spotify',
                   author:item.subtitle || '',
                   thumb:''
                 });
               }
-              return;
             }
             for(const k of Object.keys(obj)) walk(obj[k]);
           };
           walk(json);
         }catch(e){}
       }
-      if(tracks.length) return tracks;
 
-      // Estrazione ID brani dall'HTML/JSON
-      const trackIds = [...new Set([
-        ...[...html.matchAll(/spotify:track:([A-Za-z0-9]{22})/g)].map(x => x[1]),
-        ...[...html.matchAll(/\/track\/([A-Za-z0-9]{22})/g)].map(x => x[1])
-      ])];
-      if(trackIds.length){
-        return trackIds.slice(0, 80).map(tid => ({
+      // Cerca tracce anche in script JSON embedded (es. initialState / trackList / items)
+      const jsonTrackMatches = [...html.matchAll(/"uri"\s*:\s*"spotify:track:([A-Za-z0-9]{22})"[\s\S]{0,600}?"(?:name|title)"\s*:\s*"((?:[^"\\]|\\.)*)"/g)];
+      for(const m of jsonTrackMatches){
+        const tid = m[1];
+        if(seen.has(tid)) continue;
+        seen.add(tid);
+        let tTitle = m[2];
+        try{ tTitle = JSON.parse('"' + tTitle + '"'); }catch(e){}
+        tracks.push({
           id:uid(), platform:'spotify', vid:tid,
           url:'https://open.spotify.com/track/' + tid,
-          title:'Brano Spotify (' + tid.slice(0, 6) + ')',
+          title:cleanSpotifyTitle(tTitle) || 'Brano Spotify',
           author:'',
           thumb:''
-        }));
+        });
       }
+
+      // Fallback su tutti gli ID traccia Spotify presenti nella pagina/embed
+      if(!tracks.length){
+        const trackIds = [...new Set([
+          ...[...html.matchAll(/spotify:track:([A-Za-z0-9]{22})/g)].map(x => x[1]),
+          ...[...html.matchAll(/\/track\/([A-Za-z0-9]{22})/g)].map(x => x[1])
+        ])];
+        for(const tid of trackIds.slice(0, 100)){
+          if(seen.has(tid)) continue;
+          seen.add(tid);
+          tracks.push({
+            id:uid(), platform:'spotify', vid:tid,
+            url:'https://open.spotify.com/track/' + tid,
+            title:'Brano Spotify (' + tid.slice(0, 6) + ')',
+            author:'',
+            thumb:''
+          });
+        }
+      }
+
+      return {name: foundName, tracks};
     }
-    return [];
+
+    const rEmbed = extractTracksFromHtml(embedHtml);
+    const rPage = extractTracksFromHtml(pageHtml);
+    const best = (rEmbed.tracks.length >= rPage.tracks.length) ? rEmbed : rPage;
+    if(best.name && best.name !== fallbackName) detectedName = best.name;
+    else if(rPage.name && rPage.name !== fallbackName) detectedName = rPage.name;
+    else if(rEmbed.name && rEmbed.name !== fallbackName) detectedName = rEmbed.name;
+
+    if(best.tracks.length){
+      return {name: detectedName, tracks: best.tracks};
+    }
+    return null;
   }
-  return [];
+  return null;
 }
 
 /* ============ Modale ============ */
@@ -696,7 +785,7 @@ function ask({title, text, label1, placeholder1, value, label2, placeholder2, va
     m.innerHTML = `<div class="box">
       <h3>${esc(title)}</h3>
       ${text ? `<p>${esc(text)}</p>` : ''}
-      ${input ? `${label1 ? `<label for="mi">${esc(label1)}</label>` : ''}<input id="mi" value="${esc(value || '')}" maxlength="250" placeholder="${esc(placeholder1 || '')}">` : ''}
+      ${input ? `${label1 ? `<label for="mi">${esc(label1)}</label>` : ''}<input id="mi" value="${esc(value || '')}" maxlength="300" placeholder="${esc(placeholder1 || '')}">` : ''}
       ${value2 !== undefined ? `${label2 ? `<label for="mi2">${esc(label2)}</label>` : ''}<input id="mi2" value="${esc(value2)}" maxlength="300" placeholder="${esc(placeholder2 || '')}">` : ''}
       <div class="row">
         <button class="btn ghost" type="button" id="mc">Annulla</button>
@@ -847,20 +936,16 @@ async function newPl(){
 }
 
 async function loadPlFromLink(){
-  const res = await ask({
+  const rawUrlInput = await ask({
     title:'Carica playlist',
-    text:'Inserisci il nome della playlist e il link da YouTube o Spotify.',
+    text:'Incolla il link della playlist da YouTube o Spotify. Il nome verrà rilevato automaticamente.',
     input:true,
-    label1:'Nome playlist',
-    placeholder1:'Es. Preferiti 2026',
+    label1:'Link playlist',
+    placeholder1:'https://www.youtube.com/playlist?list=... oppure https://open.spotify.com/playlist/...',
     value:'',
-    label2:'Link playlist YouTube o Spotify',
-    placeholder2:'https://www.youtube.com/playlist?list=... oppure https://open.spotify.com/playlist/...',
-    value2:'',
     ok:'Carica'
   });
-  if(!res) return;
-  const [rawName, rawUrlInput] = res;
+  if(!rawUrlInput) return;
   toast('Caricamento playlist in corso…');
   const resolvedUrl = await resolveShortSpotifyLink(rawUrlInput);
   const l = parsePlaylistLink(resolvedUrl);
@@ -868,17 +953,17 @@ async function loadPlFromLink(){
     toast('Link playlist non valido: incolla il link di una playlist YouTube o Spotify.', true);
     return;
   }
-  const tracks = await fetchRemotePlaylistTracks(l);
-  if(!tracks.length){
+  const remoteData = await fetchRemotePlaylistData(l);
+  if(!remoteData || !remoteData.tracks || !remoteData.tracks.length){
     toast('Impossibile leggere i brani di questa playlist al momento. Riprova tra qualche secondo.', true);
     return;
   }
-  const finalName = (rawName || (l.platform === 'youtube' ? 'Playlist YouTube' : 'Playlist Spotify')).slice(0, 120);
-  const p = {id:uid(), name:finalName, cover:'', tracks};
+  const finalName = (remoteData.name || (l.platform === 'youtube' ? 'Playlist YouTube' : 'Playlist Spotify')).slice(0, 120);
+  const p = {id:uid(), name:finalName, cover:'', tracks:remoteData.tracks};
   S.playlists.push(p);
   S.activeId = p.id;
   save(); render(); closeDrawer(); ensureMeta();
-  toast(`Playlist «${finalName}» caricata (${tracks.length} brani)`);
+  toast(`Playlist «${finalName}» caricata (${remoteData.tracks.length} brani)`);
 }
 
 async function renamePl(id){
@@ -1175,13 +1260,13 @@ async function playTrack(pid, tid){
     return;
   }
 
-  // Se il brano Spotify ha ancora un titolo provvisorio, recupera prima i metadati reali
+  // Recupera sempre i metadati reali se mancano titolo reale o artista
   if(!t.title || /^Brano Spotify \(/i.test(t.title) || !t.author){
     const info = await fetchInfo({platform:'spotify', vid:t.vid, url:t.url});
     if(cur.tid !== tid) return;
     if(info){
-      if(info.title) t.title = info.title;
-      if(info.author) t.author = info.author;
+      if(info.title && (!t.title || /^Brano Spotify \(/i.test(t.title))) t.title = cleanSpotifyTitle(info.title) || t.title;
+      if(info.author && !t.author) t.author = info.author;
       if(info.thumb && !t.thumb) t.thumb = info.thumb;
       save();
       renderTracks();
@@ -1189,16 +1274,23 @@ async function playTrack(pid, tid){
     }
   }
 
-  const query = [t.title, t.author].filter(Boolean).join(' ') || ('spotify track ' + t.vid);
-  const resolvedId = await resolveYTId(query);
+  let query = [t.title, t.author].filter(Boolean).join(' ');
+  if(!query || /^Brano Spotify \(/i.test(query)){
+    query = 'spotify ' + t.vid;
+  }
+  let resolvedId = await resolveYTId(query);
   if(cur.tid !== tid) return;
+  if(!resolvedId && t.title && !/^Brano Spotify \(/i.test(t.title)){
+    resolvedId = await resolveYTId(t.title);
+    if(cur.tid !== tid) return;
+  }
   if(resolvedId){
     t.ytFallback = resolvedId;
     save();
     playStream(resolvedId);
   } else {
     isPlaying = false; renderPlayer(); renderTracks();
-    toast('Traccia non trovata automaticamente. Modifica titolo/autore con ✎ o aprila con ↗.', true);
+    toast('Impossibile avviare il brano Spotify ora. Riprova tra qualche secondo o modifica il titolo con ✎.', true);
   }
 }
 
@@ -1263,7 +1355,7 @@ function exportPl(all){
   if(!all && !p) return;
   const list = all ? S.playlists : [p];
   const data = {
-    app:'Secret Mix', version:6,
+    app:'Secret Mix', version:7,
     playlists:list.map(plItem => ({
       name:plItem.name,
       cover:plItem.cover || '',
